@@ -1,0 +1,73 @@
+# Awlad Haretna · أولاد حارتنا
+
+> *Sit with the masters of the alley.* A retrieval-grounded chatbot that lets you talk with
+> AI personas of great Arabic writers (Naguib Mahfouz, Taha Hussein, Tawfiq al-Hakim, …), answering in
+> their style and citing passages from their own books.
+
+The name comes from Naguib Mahfouz's novel *Awlad Haretna* (*Children of the Alley*), a book about a
+single alley and the generations who lived in it. The project is about the same thing: a conversation
+across generations, kept grounded in the texts.
+
+> ⚠️ **Every persona is an AI simulation, not the real author.** Answers are grounded in retrieved
+> passages and always show their sources.
+
+## How it works
+
+```
+ Hindawi EPUBs / pages ──► clean & normalize Arabic ──► chunk (~300 words) ──► embed ──► per-author index
+                                                                                              │
+ user question ──► embed ──► top-k passages from THAT author ◄────────────────────────────────┘
+                                   │
+         persona card (bio, themes, style markers, sourced opinions, death-year cutoff)
+                                   │
+                    Arabic-capable LLM ──► answer in the author's voice + [١][٢] citations
+```
+
+## Quick start
+
+```bash
+python -m venv .venv && source .venv/bin/activate
+pip install -e ".[dev,embed,ui]"
+
+# 1. Get text — EASIEST: download EPUBs from hindawi.org in your browser
+#    and put them in data/epub/mahfouz/   (data/ is git-ignored)
+awlad-haretna import-epub --author mahfouz
+#    …or scrape the book URLs listed in configs/personas/mahfouz.yaml (verify selectors first)
+awlad-haretna scrape --author mahfouz --max-books 3
+
+# 2. Chunk + index  (use --backend tfidf if you have no GPU / for a quick test)
+awlad-haretna build --author mahfouz
+awlad-haretna stats
+
+# 3. Point at any OpenAI-compatible LLM (Ollama shown) and chat
+export AWLAD_HARETNA_LLM_BASE_URL=http://localhost:11434/v1
+export AWLAD_HARETNA_LLM_MODEL=qwen2.5:7b-instruct
+awlad-haretna chat --author mahfouz            # --offline to test retrieval without an LLM, --no-rag for ablation
+
+# 4. Web UI
+python app/app.py
+```
+
+Run the tests: `pytest -q` (no GPU, no model downloads, no corpus needed).
+
+## Repo layout
+
+| Path | What it is |
+|---|---|
+| `PLAN.md` | 12-week plan: scope, data, architecture, evaluation, timeline, task split, risks |
+| `docs/DATA_POLICY.md` | Copyright, scraping and persona rules — **read before collecting data** |
+| `configs/config.yaml` | Paths, scraper selectors, chunking, retrieval and LLM settings |
+| `configs/personas/` | One YAML persona card per author (+ `_template.yaml`) |
+| `src/awlad_haretna/data/` | `epub_import.py`, `hindawi.py` (scraper), `normalize.py`, `chunk.py`, `corpus.py` |
+| `src/awlad_haretna/retrieval/` | `embed.py` (multilingual-e5 or TF-IDF), `index.py` (per-author index) |
+| `src/awlad_haretna/persona.py` | Persona card → Arabic system prompt + context block |
+| `src/awlad_haretna/llm.py` | OpenAI-compatible client (Ollama / vLLM / hosted) + offline `EchoLLM` |
+| `src/awlad_haretna/chat.py` | RAG chat engine with history and prompt-only ablation switch |
+| `src/awlad_haretna/cli.py` | `awlad-haretna import-epub | scrape | build | stats | chat` |
+| `app/app.py` | Gradio UI: author picker, RTL chat, sources panel, simulation banner |
+| `eval/` | Style classifier (authorship attribution), retrieval Recall@k/MRR, ablation runner, question sets |
+| `tests/` | Unit tests (run in CI) |
+
+## Adding an author
+1. `cp configs/personas/_template.yaml configs/personas/<id>.yaml` and fill it in (sourced!).
+2. Put EPUBs in `data/epub/<id>/` → `awlad-haretna import-epub --author <id>` → `awlad-haretna build --author <id>`.

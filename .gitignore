@@ -1,0 +1,20 @@
+# Corpus & derived data are copyrighted — NEVER commit (see docs/DATA_POLICY.md)
+data/*
+!data/README.md
+indexes/
+checkpoints/
+*.epub
+*.kfx
+*.pdf
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+.pytest_cache/
+.ruff_cache/
+.ipynb_checkpoints/
+
+# Secrets
+.env

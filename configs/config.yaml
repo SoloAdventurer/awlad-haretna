@@ -1,0 +1,45 @@
+paths:
+  raw: data/raw
+  epub: data/epub
+  processed: data/processed
+  cache: data/cache
+  indexes: indexes
+  personas: configs/personas
+
+scraper:
+  base_url: https://www.hindawi.org
+  delay_seconds: 2.5
+  user_agent: "AwladHaretnaResearchBot/0.1 (university NLP project; contact: CHANGE_ME@example.com)"
+  # CSS selectors live here so a site redesign only needs a config change.
+  # Verify them in your browser's dev tools in Week 2 — they are a starting guess.
+  selectors:
+    book_title: "h1"
+    chapter_links: "a[href*='/books/'][href$='/']"
+    chapter_body: "div.chapter, article, main"
+
+preprocess:
+  strip_diacritics_for_index: true
+  normalize_alef: true
+  normalize_ya: true
+  normalize_ta_marbuta: false
+
+chunking:
+  target_words: 300
+  overlap_words: 50
+  min_words: 40
+
+retrieval:
+  # "e5" (sentence-transformers, best quality) or "tfidf" (no GPU, used in tests/CI)
+  backend: e5
+  model: intfloat/multilingual-e5-base
+  top_k: 5
+  min_score: 0.25   # below this, persona is told retrieval is weak
+
+llm:
+  base_url_env: AWLAD_HARETNA_LLM_BASE_URL     # e.g. http://localhost:11434/v1 for Ollama
+  api_key_env: AWLAD_HARETNA_LLM_API_KEY
+  model_env: AWLAD_HARETNA_LLM_MODEL
+  default_model: qwen2.5:7b-instruct
+  temperature: 0.7
+  max_tokens: 600
+  history_turns: 6

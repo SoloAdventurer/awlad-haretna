@@ -1,0 +1,17 @@
+name: ci
+on: [push, pull_request]
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install -e ".[dev]"
+      - run: ruff check src tests eval app
+      - run: python -m pytest -q
+      - name: Guard against committed corpus
+        run: |
+          if git ls-files data | grep -v '^data/README.md$'; then
+            echo "Corpus files must not be committed (docs/DATA_POLICY.md)"; exit 1; fi
