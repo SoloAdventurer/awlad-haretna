@@ -24,8 +24,9 @@ preprocess:
   normalize_ta_marbuta: false
 
 chunking:
-  target_words: 300
-  overlap_words: 50
+  # ~200 Arabic words stays under e5's 512-token limit; 300 can be truncated.
+  target_words: 200
+  overlap_words: 40
   min_words: 40
 
 retrieval:
@@ -33,7 +34,13 @@ retrieval:
   backend: e5
   model: intfloat/multilingual-e5-base
   top_k: 5
-  min_score: 0.25   # below this, persona is told retrieval is weak
+  # Below this best-hit score the persona is told the evidence is weak. Scores are NOT
+  # comparable across backends (e5 cosine is compressed into ~0.7-0.9), hence one per backend.
+  # UNCALIBRATED guesses: after indexing real books, look at the scores of good vs. off-topic
+  # questions in `chat` (shown next to each source) and adjust.
+  min_score:
+    e5: 0.78
+    tfidf: 0.20
 
 llm:
   base_url_env: AWLAD_HARETNA_LLM_BASE_URL     # e.g. http://localhost:11434/v1 for Ollama

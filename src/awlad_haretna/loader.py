@@ -15,8 +15,12 @@ def make_engine(author: str, *, offline: bool = False, use_retrieval: bool = Tru
     index = AuthorIndex.load(idx_dir, cfg["retrieval"]) if (idx_dir / "info.json").exists() else None
     llm = EchoLLM() if offline else LLM(cfg["llm"])
     r = cfg["retrieval"]
+    min_score = r["min_score"]
+    if isinstance(min_score, dict):  # per-backend thresholds (scores aren't comparable)
+        backend = index.embedder.name if index else r["backend"]
+        min_score = min_score.get(backend, 0.0)
     return ChatEngine(
         persona, index, llm,
-        top_k=r["top_k"], min_score=r["min_score"],
+        top_k=r["top_k"], min_score=min_score,
         history_turns=cfg["llm"]["history_turns"], use_retrieval=use_retrieval,
     )

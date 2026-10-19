@@ -14,6 +14,21 @@ from bs4 import BeautifulSoup
 
 from .normalize import arabic_ratio, clean
 
+BLOCKS = ["p", "div", "blockquote", "li"]
+HEADINGS = ["h1", "h2", "h3", "h4"]
+
+
+def _paragraphs(soup: BeautifulSoup) -> list[str]:
+    """Text of leaf blocks only, so a <div> wrapping <p>s doesn't repeat their text."""
+    out = []
+    for el in soup.find_all(BLOCKS):
+        if el.find(BLOCKS + HEADINGS):
+            continue  # container: its leaf children are visited on their own
+        text = el.get_text(" ", strip=True)
+        if text:
+            out.append(text)
+    return out
+
 
 def _epub_chapters(path: Path) -> tuple[str, list[tuple[str, str]]]:
     from ebooklib import ITEM_DOCUMENT, epub
@@ -24,9 +39,11 @@ def _epub_chapters(path: Path) -> tuple[str, list[tuple[str, str]]]:
     chapters: list[tuple[str, str]] = []
     for item in book.get_items_of_type(ITEM_DOCUMENT):
         soup = BeautifulSoup(item.get_content(), "html.parser")
-        heading = soup.find(["h1", "h2", "h3"])
+        for junk in soup(["script", "style"]):
+            junk.decompose()
+        heading = soup.find(HEADINGS)
         name = heading.get_text(strip=True) if heading else item.get_name()
-        paras = [p.get_text(" ", strip=True) for p in soup.find_all(["p", "div"]) if p.get_text(strip=True)]
+        paras = _paragraphs(soup)
         text = clean("\n".join(paras) if paras else soup.get_text("\n"))
         # Skip cover/colophon/copyright pages
         if len(text.split()) < 50 or arabic_ratio(text) < 0.6:

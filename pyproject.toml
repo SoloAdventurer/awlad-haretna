@@ -23,7 +23,7 @@ dependencies = [
 
 [project.optional-dependencies]
 embed = ["sentence-transformers>=3.0", "faiss-cpu>=1.8"]
-ui = ["gradio>=4.40"]
+ui = ["gradio>=6.0"]
 finetune = ["transformers>=4.44", "peft>=0.12", "datasets>=2.20", "bitsandbytes>=0.43", "trl>=0.10"]
 dev = ["pytest>=8", "ruff>=0.5"]
 

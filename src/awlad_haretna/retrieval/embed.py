@@ -54,17 +54,21 @@ class E5Embedder:
 
         self.model_name = model
         self.model = SentenceTransformer(model)
+        self.model.max_seq_length = 512  # e5 limit; longer chunks are silently truncated
         # e5 models expect these prefixes; bge-m3 ignores them harmlessly
         self.q, self.p = ("query: ", "passage: ") if "e5" in model else ("", "")
 
+    # Hindawi text is fully diacritized (tashkeel). Strip it before embedding: it adds many
+    # tokens per word and makes the same word look different to the model. The original
+    # text is kept in the chunk for display and for the LLM prompt.
     def encode_passages(self, passages: list[str]) -> np.ndarray:
         return self.model.encode(
-            [self.p + p for p in passages], batch_size=32, normalize_embeddings=True,
+            [self.p + for_index(p) for p in passages], batch_size=32, normalize_embeddings=True,
             show_progress_bar=True, convert_to_numpy=True,
         ).astype(np.float32)
 
     def encode_query(self, query: str) -> np.ndarray:
-        return self.model.encode(self.q + query, normalize_embeddings=True).astype(np.float32)
+        return self.model.encode(self.q + for_index(query), normalize_embeddings=True).astype(np.float32)
 
     def save(self, path: Path) -> None:
         path.write_text(self.model_name, encoding="utf-8")
