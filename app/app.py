@@ -17,6 +17,37 @@ PERSONAS = list_personas(path_for("personas"))
 CHOICES = [(f"{p.name_ar} · {p.name_en}", pid) for pid, p in PERSONAS.items()]
 _engines: dict[str, object] = {}
 
+
+def _load_detector():
+    """The authorship classifier trained by `awlad-haretna train-style` (optional)."""
+    from awlad_haretna.nlp.style import StyleDetector
+
+    f = path_for("models", "style_detector.joblib")
+    try:
+        return StyleDetector.load(f) if f.exists() else None
+    except Exception:
+        return None
+
+
+DETECTOR = _load_detector()
+
+
+def style_scores(text: str) -> dict[str, float]:
+    """Probability that each known author wrote `text` (empty if no detector is trained)."""
+    if DETECTOR is None or not text.strip():
+        return {}
+    return DETECTOR.proba(text)
+
+
+def style_line(text: str, pid: str) -> str:
+    sc = style_scores(text)
+    if not sc:
+        return ""
+    top = max(sc, key=sc.get)
+    mine = sc.get(pid)
+    mine_txt = f"، واحتمال أسلوب «{pid}» = {mine:.0%}" if mine is not None else ""
+    return f"\n\n---\n_كاشف الأسلوب: أقرب كاتب هو **{top}** ({sc[top]:.0%}){mine_txt}_"
+
 CSS = """
 .rtl, .rtl * { direction: rtl; text-align: right; }
 #banner { background: #fff4d6; border-radius: 8px; padding: 8px 12px; }
@@ -56,7 +87,7 @@ def respond(message: str, history: list, pid: str):
         + (f"\n\n[المصدر]({h.chunk.url})" if h.chunk.url else "")
         for i, h in enumerate(turn.hits, 1)
     ) or "_لا مصادر_"
-    return history, sources, ""
+    return history, sources + style_line(turn.assistant, pid), ""
 
 
 with gr.Blocks(title="أولاد حارتنا · Awlad Haretna") as demo:
@@ -71,6 +102,12 @@ with gr.Blocks(title="أولاد حارتنا · Awlad Haretna") as demo:
         with gr.Column(scale=2):
             gr.Markdown("### المصادر", elem_classes="rtl")
             sources = gr.Markdown(elem_classes="rtl")
+
+    with gr.Accordion("كاشف الأسلوب · Style detector (author attribution)", open=False):
+        gr.Markdown("الصق نصًّا عربيًّا لمعرفة أقرب كاتب من حيث الأسلوب (النموذج الذي اختاره التقييم).", elem_classes="rtl")
+        probe = gr.Textbox(lines=4, rtl=True, label="نص")
+        verdict = gr.Label(label="الاحتمالات", num_top_classes=5)
+        probe.change(lambda t: style_scores(t) or None, probe, verdict)
 
     demo.load(switch, pid, [chat, banner, sources])
     pid.change(switch, pid, [chat, banner, sources])

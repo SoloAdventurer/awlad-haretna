@@ -1,5 +1,9 @@
 # Awlad Haretna · أولاد حارتنا
 
+> **Course project framing:** the graded NLP task is **author attribution** of Arabic literary passages (held-out-books evaluation); the chatbot is the application. See [`docs/PROBLEM_DEFINITION.md`](docs/PROBLEM_DEFINITION.md), [`docs/DATASET.md`](docs/DATASET.md) and the requirement matrix [`docs/REQUIREMENTS.md`](docs/REQUIREMENTS.md).
+>
+> Quickstart: `import-epub` → `dataset` → `eda` → `experiments` → `train-style` → `python app/app.py`. No real results exist until you add books.
+
 > *Sit with the masters of the alley.* A retrieval-grounded chatbot that lets you talk with
 > AI personas of great Arabic writers (Naguib Mahfouz, Taha Hussein, Tawfiq al-Hakim, …), answering in
 > their style and citing passages from their own books.

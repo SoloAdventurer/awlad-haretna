@@ -18,3 +18,9 @@ __pycache__/
 
 # Secrets
 .env
+
+# Trained models, and report files that contain passage text (copyrighted)
+models/
+*.joblib
+reports/error_analysis.csv
+reports/results/*predictions*.csv

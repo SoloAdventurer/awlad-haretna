@@ -1,7 +1,14 @@
-"""awlad_haretna CLI: import-epub | scrape | build | chat | stats"""
+"""awlad-haretna CLI
+
+Data       import-epub · scrape · stats
+NLP task   dataset · eda · experiments · error-analysis · train-style      (author attribution)
+Chatbot    build · chat                                                    (RAG personas)
+"""
 from __future__ import annotations
 
 import json
+from pathlib import Path
+from typing import Annotated
 
 import typer
 from rich.console import Console
@@ -75,6 +82,114 @@ def stats():
         metas = [json.loads(m.read_text(encoding="utf-8")) for m in a.glob("*/meta.json")]
         t.add_row(a.name, str(len(metas)), f"{sum(m['n_words'] for m in metas):,}")
     console.print(t)
+
+
+def _dataset_path() -> Path:
+    return path_for("processed", "dataset.csv")
+
+
+def _load_dataset():
+    import pandas as pd
+
+    p = _dataset_path()
+    if not p.exists():
+        console.print(f"[red]{p} not found — run `awlad-haretna dataset --authors ...` first.[/red]")
+        raise typer.Exit(1)
+    return pd.read_csv(p)
+
+
+@app.command()
+def dataset(
+    authors: str = typer.Option(..., help="comma-separated author ids with imported books, e.g. mahfouz,taha_hussein,hakim"),
+    words: int = typer.Option(None, help="target words per passage (default: config)"),
+    max_per_book: int = typer.Option(0, help="cap passages per book (0 = no cap)"),
+):
+    """Build the labelled passage dataset with a book-level train/val/test split."""
+    from .nlp.dataset import build_dataset, summary
+
+    cfg = load_config()["dataset"]
+    df = build_dataset(
+        [a.strip() for a in authors.split(",") if a.strip()], path_for("raw"),
+        target_words=words or cfg["passage_words"], min_words=cfg["min_words"],
+        max_per_book=max_per_book or None, seed=cfg["seed"],
+    )
+    out = _dataset_path()
+    out.parent.mkdir(parents=True, exist_ok=True)
+    df.to_csv(out, index=False)
+    s = summary(df)
+    t = Table("author", "books", "passages", "words", "train", "val", "test")
+    for a, v in s["by_author"].items():
+        sp = v["per_split"]
+        t.add_row(a, str(v["books"]), str(v["passages"]), f"{v['words']:,}",
+                  str(sp.get("train", 0)), str(sp.get("val", 0)), str(sp.get("test", 0)))
+    console.print(t)
+    console.print(f"✓ {s['n_passages']:,} passages → {out}")
+    if s["n_passages"] < 5000:
+        console.print("[yellow]Requirement 2 asks for ≥ 5,000 instances (unless justified): add books/authors "
+                      "or lower --words.[/yellow]")
+
+
+@app.command()
+def eda():
+    """Exploratory data analysis: 6 figures + stats.json in reports/figures/."""
+    from .nlp.eda import run_eda
+
+    out = path_for("reports", "figures")
+    stats = run_eda(_load_dataset(), out)
+    console.print(f"✓ figures and stats.json → {out}  (vocabulary {stats['vocabulary_size']:,} types)")
+
+
+@app.command()
+def experiments(
+    only: str = typer.Option("", help="comma-separated subset, e.g. e1,e3 (default: all of e1..e6)"),
+    sbert: Annotated[
+        list[str] | None, typer.Option(help="sentence-encoder(s) to include; default intfloat/multilingual-e5-base")
+    ] = None,
+    no_sbert: bool = typer.Option(False, help="skip pretrained sentence encoders (no model download)"),
+    fast: bool = typer.Option(False, help="smaller grids and feature caps for a quick check"),
+):
+    """Run experiments E1–E6 → reports/RESULTS.md, ERROR_ANALYSIS.md and reports/results/*.csv."""
+    from .nlp.experiments import DEFAULT_SBERT, run_suite
+
+    models = [] if no_sbert else (sbert or [DEFAULT_SBERT])
+    info = run_suite(
+        _load_dataset(), path_for("reports"), only={s.strip() for s in only.split(",") if s.strip()} or None,
+        sbert=models, fast=fast, cache_dir=path_for("cache"),
+        log=lambda m: console.print(m, markup=False, highlight=False),
+    )
+    console.print(f"✓ best configuration (by validation F1): {info['config']}")
+    console.print(f"  → {path_for('reports', 'RESULTS.md')}  ·  {path_for('reports', 'ERROR_ANALYSIS.md')}")
+
+
+@app.command("error-analysis")
+def error_analysis_cmd():
+    """Re-generate the error analysis from the saved best-model predictions."""
+    import pandas as pd
+
+    from .nlp.error_analysis import write_report
+
+    res = path_for("reports", "results")
+    if not (res / "best_predictions.csv").exists():
+        console.print("[red]Run `awlad-haretna experiments` first.[/red]")
+        raise typer.Exit(1)
+    val = res / "best_val_predictions.csv"
+    errors = write_report(pd.read_csv(res / "best_predictions.csv"), _load_dataset(), path_for("reports"),
+                          val_preds=pd.read_csv(val) if val.exists() else None)
+    console.print(f"✓ {len(errors)} failure cases → {path_for('reports', 'ERROR_ANALYSIS.md')}")
+
+
+@app.command("train-style")
+def train_style(
+    representation: str = typer.Option("tfidf_char", help="tfidf_char | tfidf_word | fasttext_avg | ..."),
+    model: str = typer.Option("lr", help="lr | svm | nb | mlp"),
+):
+    """Train the final author classifier on all passages → models/style_detector.joblib (used by the demo)."""
+    from .nlp.style import train_style_detector
+
+    det = train_style_detector(_load_dataset(), representation, model, cache_dir=path_for("cache"))
+    out = path_for("models", "style_detector.joblib")
+    det.save(out)
+    console.print(f"✓ style detector for {det.classes} → {out}")
 
 
 @app.command()

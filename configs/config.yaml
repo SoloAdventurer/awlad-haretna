@@ -5,6 +5,14 @@ paths:
   cache: data/cache
   indexes: indexes
   personas: configs/personas
+  reports: reports        # figures, results tables, error analysis (committed, except passage text)
+  models: models          # trained classifiers (git-ignored)
+
+dataset:
+  file: data/processed/dataset.csv
+  passage_words: 150      # classification passages: non-overlapping, ~150 words
+  min_words: 60
+  seed: 13
 
 scraper:
   base_url: https://www.hindawi.org

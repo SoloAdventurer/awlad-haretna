@@ -1,3 +1,5 @@
+> **Superseded framing:** the primary deliverable is the author-attribution study in `docs/REQUIREMENTS.md`; the chatbot below is the demo application.
+
 # Project Plan — Awlad Haretna (أولاد حارتنا)
 
 ## 1. Goal
