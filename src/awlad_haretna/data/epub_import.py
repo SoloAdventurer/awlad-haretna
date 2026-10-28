@@ -7,8 +7,12 @@ from __future__ import annotations
 
 import hashlib
 import json
+import posixpath
+import zipfile
 from datetime import date
 from pathlib import Path
+from urllib.parse import unquote
+from xml.etree import ElementTree
 
 from bs4 import BeautifulSoup
 
@@ -30,19 +34,52 @@ def _paragraphs(soup: BeautifulSoup) -> list[str]:
     return out
 
 
-def _epub_chapters(path: Path) -> tuple[str, list[tuple[str, str]]]:
-    from ebooklib import ITEM_DOCUMENT, epub
+NS = {
+    "c": "urn:oasis:names:tc:opendocument:xmlns:container",
+    "opf": "http://www.idpf.org/2007/opf",
+    "dc": "http://purl.org/dc/elements/1.1/",
+}
 
-    book = epub.read_epub(str(path))
-    titles = book.get_metadata("DC", "title")
-    title = titles[0][0] if titles else path.stem
+
+def _spine_documents(path: Path) -> tuple[str, list[tuple[str, bytes]]]:
+    """Title and (name, xhtml) for each spine document, read straight from the zip.
+
+    ebooklib loads every manifest item and raises KeyError when one is missing; many Hindawi
+    EPUBs list fonts (Fonts/EversonMono.ttf, Fonts/SimSun.ttf) that aren't in the archive.
+    """
+    with zipfile.ZipFile(path) as z:
+        names = set(z.namelist())
+        container = ElementTree.fromstring(z.read("META-INF/container.xml"))
+        opf_path = container.find(".//c:rootfile", NS).get("full-path")
+        opf = ElementTree.fromstring(z.read(opf_path))
+        base = posixpath.dirname(opf_path)
+        title_el = opf.find(".//dc:title", NS)
+        title = title_el.text.strip() if title_el is not None and title_el.text else path.stem
+        manifest = {item.get("id"): item for item in opf.iterfind(".//opf:manifest/opf:item", NS)}
+        docs = []
+        for ref in opf.iterfind(".//opf:spine/opf:itemref", NS):
+            item = manifest.get(ref.get("idref"))
+            if item is None or "nav" in (item.get("properties") or "").split():
+                continue
+            name = posixpath.normpath(posixpath.join(base, unquote(item.get("href"))))
+            if name in names:
+                docs.append((posixpath.basename(name), z.read(name)))
+    return title, docs
+
+
+def _epub_chapters(path: Path) -> tuple[str, list[tuple[str, str]]]:
+    title, docs = _spine_documents(path)
     chapters: list[tuple[str, str]] = []
-    for item in book.get_items_of_type(ITEM_DOCUMENT):
-        soup = BeautifulSoup(item.get_content(), "html.parser")
+    for file_name, content in docs:
+        soup = BeautifulSoup(content, "html.parser")
+        # Hindawi's colophon is long Arabic text (publisher, ISBN, "rights reserved to the family
+        # of <author>"), so the length/Arabic filter below keeps it — and it leaks the label.
+        if soup.find(class_="copyright") or soup.find(attrs={"epub:type": "copyright-page"}):
+            continue
         for junk in soup(["script", "style"]):
             junk.decompose()
         heading = soup.find(HEADINGS)
-        name = heading.get_text(strip=True) if heading else item.get_name()
+        name = heading.get_text(strip=True) if heading else file_name
         paras = _paragraphs(soup)
         text = clean("\n".join(paras) if paras else soup.get_text("\n"))
         # Skip cover/colophon/copyright pages

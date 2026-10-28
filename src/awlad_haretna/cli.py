@@ -7,6 +7,7 @@ Chatbot    build · chat                                                    (RAG
 from __future__ import annotations
 
 import json
+import sys
 from pathlib import Path
 from typing import Annotated
 
@@ -16,6 +17,11 @@ from rich.panel import Panel
 from rich.table import Table
 
 from .config import load_config, path_for
+
+# Windows consoles default to cp1252, which can't encode ✓ or Arabic titles
+for _stream in (sys.stdout, sys.stderr):
+    if hasattr(_stream, "reconfigure"):
+        _stream.reconfigure(encoding="utf-8", errors="replace")
 
 app = typer.Typer(add_completion=False, help="Awlad Haretna — chat with Arabic writers.")
 console = Console()

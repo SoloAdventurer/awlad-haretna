@@ -1,6 +1,7 @@
 import json
 import sys
 import types
+import zipfile
 
 import numpy as np
 
@@ -28,6 +29,13 @@ def _make_epub(path):
 
     cover = page("cover.xhtml", "<h1>الغلاف</h1><p>مؤسسة هنداوي</p>")  # too short → skipped
     english = page("rights.xhtml", f"<p>{' '.join(['All rights reserved.'] * 30)}</p>")  # not Arabic
+    # Hindawi colophon: long and Arabic, so only its markup marks it as front matter
+    colophon = page(
+        "copyright.xhtml",
+        '<div class="copyright"><div class="header"><h2>الحرافيش</h2></div>'
+        f"<p>الناشر مؤسسة هنداوي {FILLER} {FILLER}</p>"
+        "<p>جميع حقوق النشر الخاصة بنص العمل الأصلي محفوظة لأسرة السيد الأستاذ نجيب محفوظ.</p></div>",
+    )
     # nested <div><p>…</p></div> is what used to duplicate text
     ch1 = page(
         "ch1.xhtml",
@@ -36,7 +44,7 @@ def _make_epub(path):
     ch2 = page("ch2.xhtml", f"<h2>الفصل الثاني</h2><div>بداية الفقرة 3 {FILLER} {FILLER}</div>")
     book.add_item(epub.EpubNcx())
     book.add_item(epub.EpubNav())
-    book.spine = ["nav", cover, english, ch1, ch2]
+    book.spine = ["nav", cover, english, colophon, ch1, ch2]
     epub.write_epub(str(path), book)
 
 
@@ -55,6 +63,34 @@ def test_epub_import_keeps_text_once_and_skips_front_matter(tmp_path):
     assert meta["n_chapters"] == 2
     assert meta["title"] == "الحرافيش (تجريبي)"
 
+
+def test_epub_import_skips_copyright_page_that_names_the_author(tmp_path):
+    epub_path = tmp_path / "harafish.epub"
+    _make_epub(epub_path)
+
+    out = import_epub(epub_path, "mahfouz", tmp_path / "raw")
+    text = (out / "book.txt").read_text(encoding="utf-8")
+    assert "نجيب محفوظ" not in text  # would leak the attribution label into the corpus
+    assert "## الحرافيش" not in text
+
+
+
+def test_epub_import_tolerates_manifest_items_missing_from_archive(tmp_path):
+    # Hindawi EPUBs often list fonts in the manifest that aren't in the zip
+    src, broken = tmp_path / "src.epub", tmp_path / "broken.epub"
+    _make_epub(src)
+    font = '<item id="font" href="Fonts/EversonMono.ttf" media-type="application/x-font-ttf"/>'
+    with zipfile.ZipFile(src) as zin, zipfile.ZipFile(broken, "w") as zout:
+        for info in zin.infolist():
+            data = zin.read(info.filename)
+            if info.filename.endswith(".opf"):
+                data = data.replace(b"</manifest>", font.encode() + b"</manifest>")
+            zout.writestr(info, data)
+
+    out = import_epub(broken, "taha_hussein", tmp_path / "raw")
+    meta = json.loads((out / "meta.json").read_text(encoding="utf-8"))
+    assert meta["n_chapters"] == 2
+    assert "بداية الفقرة 3" in (out / "book.txt").read_text(encoding="utf-8")
 
 def test_e5_embeds_normalized_text_with_prefixes(monkeypatch):
     seen: dict = {}
