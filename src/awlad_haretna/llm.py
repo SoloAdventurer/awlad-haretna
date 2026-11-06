@@ -7,8 +7,10 @@ from collections.abc import Iterator
 
 class LLM:
     def __init__(self, cfg: dict):
+        from dotenv import load_dotenv
         from openai import OpenAI
 
+        load_dotenv()  # repo-root .env (git-ignored); real env vars take precedence
         self.cfg = cfg
         self.model = os.getenv(cfg["model_env"], cfg["default_model"])
         self.client = OpenAI(
