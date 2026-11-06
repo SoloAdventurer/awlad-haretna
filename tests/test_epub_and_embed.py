@@ -8,7 +8,7 @@ import numpy as np
 from awlad_haretna import loader
 from awlad_haretna.config import path_for
 from awlad_haretna.data.epub_import import import_epub
-from awlad_haretna.retrieval.embed import E5Embedder
+from awlad_haretna.retrieval.embed import E5Embedder, _load_sentence_transformer
 
 FILLER = " ".join(["كلمة"] * 30)
 
@@ -109,6 +109,9 @@ def test_e5_embeds_normalized_text_with_prefixes(monkeypatch):
     fake = types.ModuleType("sentence_transformers")
     fake.SentenceTransformer = FakeModel
     monkeypatch.setitem(sys.modules, "sentence_transformers", fake)
+    _load_sentence_transformer.cache_clear()  # don't reuse a model cached by another test
+    monkeypatch.setattr("awlad_haretna.retrieval.embed._load_sentence_transformer",
+                        _load_sentence_transformer.__wrapped__)
 
     emb = E5Embedder("intfloat/multilingual-e5-base")
     emb.encode_passages(["الحَرَافِيشُ"])
