@@ -1,0 +1,4 @@
+{
+  "experiment": "E2",
+  "config": "tfidf_char / raw / lr"
+}

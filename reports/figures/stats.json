@@ -1,0 +1,77 @@
+{
+  "n_passages": 5552,
+  "n_authors": 3,
+  "n_books": 36,
+  "n_words": 795765,
+  "words_per_passage_mean": 143.3,
+  "per_split": {
+    "train": 3033,
+    "val": 1331,
+    "test": 1188
+  },
+  "by_author": {
+    "hakim": {
+      "passages": 1628,
+      "books": 13,
+      "words": 234101,
+      "per_split": {
+        "train": 897,
+        "val": 431,
+        "test": 300
+      }
+    },
+    "mahfouz": {
+      "passages": 1464,
+      "books": 10,
+      "words": 211061,
+      "per_split": {
+        "train": 853,
+        "test": 311,
+        "val": 300
+      }
+    },
+    "taha_hussein": {
+      "passages": 2460,
+      "books": 13,
+      "words": 350603,
+      "per_split": {
+        "train": 1283,
+        "val": 600,
+        "test": 577
+      }
+    }
+  },
+  "vocabulary_size": 95916,
+  "tokens": 762765,
+  "lexical_richness": {
+    "hakim": 0.6437889688249402,
+    "mahfouz": 0.7503746958637469,
+    "taha_hussein": 0.6590977011494252
+  },
+  "quality": [
+    {
+      "author": "hakim",
+      "diacritic_density": 0.032,
+      "punct_per_100w": 33.3518,
+      "dialogue_marks_per_100w": 1.7313,
+      "short_passages_pct": 1.1671,
+      "duplicate_texts": 0
+    },
+    {
+      "author": "mahfouz",
+      "diacritic_density": 0.0639,
+      "punct_per_100w": 18.4511,
+      "dialogue_marks_per_100w": 2.5377,
+      "short_passages_pct": 0.8197,
+      "duplicate_texts": 0
+    },
+    {
+      "author": "taha_hussein",
+      "diacritic_density": 0.0526,
+      "punct_per_100w": 13.1727,
+      "dialogue_marks_per_100w": 0.7413,
+      "short_passages_pct": 0.7317,
+      "duplicate_texts": 0
+    }
+  ]
+}
