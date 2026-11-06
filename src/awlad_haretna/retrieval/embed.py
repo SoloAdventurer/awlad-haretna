@@ -6,6 +6,7 @@
 from __future__ import annotations
 
 import pickle
+from functools import lru_cache
 from pathlib import Path
 
 import numpy as np
@@ -46,15 +47,22 @@ class TfidfEmbedder:
         self.fitted = True
 
 
+@lru_cache(maxsize=2)
+def _load_sentence_transformer(model: str):
+    """One copy per process: every author's index uses the same model (matters on small GPUs)."""
+    from sentence_transformers import SentenceTransformer
+
+    st = SentenceTransformer(model)
+    st.max_seq_length = 512  # e5 limit; longer chunks are silently truncated
+    return st
+
+
 class E5Embedder:
     name = "e5"
 
     def __init__(self, model: str = "intfloat/multilingual-e5-base"):
-        from sentence_transformers import SentenceTransformer
-
         self.model_name = model
-        self.model = SentenceTransformer(model)
-        self.model.max_seq_length = 512  # e5 limit; longer chunks are silently truncated
+        self.model = _load_sentence_transformer(model)
         # e5 models expect these prefixes; bge-m3 ignores them harmlessly
         self.q, self.p = ("query: ", "passage: ") if "e5" in model else ("", "")
 

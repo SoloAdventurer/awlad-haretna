@@ -24,3 +24,6 @@ models/
 *.joblib
 reports/error_analysis.csv
 reports/results/*predictions*.csv
+
+# Generated persona answers (may quote copyrighted passages)
+runs/
