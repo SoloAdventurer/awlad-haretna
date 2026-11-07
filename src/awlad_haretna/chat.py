@@ -25,6 +25,8 @@ class ChatEngine:
         min_score: float = 0.25,
         history_turns: int = 6,
         use_retrieval: bool = True,   # False = "prompt-only" ablation
+        extra_system: str = "",       # appended to the system prompt (e.g. game rules)
+        prompt_options: dict | None = None,  # passed to system_prompt (cutoff=…, style_only=…)
     ):
         self.persona = persona
         self.index = index
@@ -33,6 +35,8 @@ class ChatEngine:
         self.min_score = min_score
         self.history_turns = history_turns
         self.use_retrieval = use_retrieval
+        self.extra_system = extra_system
+        self.prompt_options = prompt_options or {}
         self.history: list[Turn] = []
 
     def retrieve(self, question: str) -> list[Hit]:
@@ -43,7 +47,9 @@ class ChatEngine:
         return self.index.search(q, self.top_k)
 
     def build_messages(self, question: str, hits: list[Hit]) -> list[dict]:
-        sys = system_prompt(self.persona)
+        sys = system_prompt(self.persona, **self.prompt_options)
+        if self.extra_system:
+            sys += "\n" + self.extra_system
         if self.use_retrieval:
             weak = not hits or max(h.score for h in hits) < self.min_score
             sys += "\n\n" + context_block(hits, weak)

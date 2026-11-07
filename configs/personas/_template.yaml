@@ -22,3 +22,8 @@ opinions:               # short, sourced
     source: ""
 greeting_ar: ""
 knowledge_cutoff_reply_ar: "لقد رحلتُ عن عالمكم قبل أن يحدث هذا، فلا علم لي به."
+game:                   # «من أنا؟» guessing game — masked in persona answers (all personas' lists are pooled)
+  names: []             # name variants and nicknames (masked anywhere)
+  works: []             # book titles (masked when quoted «…» or "…")
+  characters: []        # famous characters (masked anywhere)
+  hard: []              # biographical giveaways, masked only on the hard difficulty

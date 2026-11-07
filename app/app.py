@@ -1,16 +1,20 @@
-"""Gradio web UI: author picker, RTL chat, sources panel, simulation banner.
+"""Gradio web UI: author picker, RTL chat, sources panel, simulation banner, and the «من أنا؟» game.
 
 Run:  python app/app.py   (add --offline to test without an LLM)
 """
 from __future__ import annotations
 
 import sys
+from pathlib import Path
 
 import gradio as gr
 
 from awlad_haretna.config import path_for
 from awlad_haretna.loader import make_engine
 from awlad_haretna.persona import AR_NUM, list_personas
+
+sys.path.insert(0, str(Path(__file__).parent))  # sibling module, also when loaded via runpy (tests)
+from game_tab import GAME_CSS, build_game_tab  # noqa: E402
 
 OFFLINE = "--offline" in sys.argv
 PERSONAS = list_personas(path_for("personas"))
@@ -92,26 +96,30 @@ def respond(message: str, history: list, pid: str):
 
 with gr.Blocks(title="أولاد حارتنا · Awlad Haretna") as demo:
     gr.Markdown("# أولاد حارتنا · Awlad Haretna\nتحدّث مع كبار الأدباء العرب — بأصواتهم، ومن نصوصهم.", elem_classes="rtl")
-    with gr.Row():
-        pid = gr.Dropdown(CHOICES, value=CHOICES[0][1], label="اختر الكاتب", elem_classes="rtl")
-    banner = gr.Markdown(elem_id="banner", elem_classes="rtl")
-    with gr.Row():
-        with gr.Column(scale=3):
-            chat = gr.Chatbot(height=520, rtl=True)
-            box = gr.Textbox(placeholder="اكتب سؤالك…", rtl=True, label="")
-        with gr.Column(scale=2):
-            gr.Markdown("### المصادر", elem_classes="rtl")
-            sources = gr.Markdown(elem_classes="rtl")
+    with gr.Tab("حوار · Chat"):
+        with gr.Row():
+            pid = gr.Dropdown(CHOICES, value=CHOICES[0][1], label="اختر الكاتب", elem_classes="rtl")
+        banner = gr.Markdown(elem_id="banner", elem_classes="rtl")
+        with gr.Row():
+            with gr.Column(scale=3):
+                chat = gr.Chatbot(height=520, rtl=True)
+                box = gr.Textbox(placeholder="اكتب سؤالك…", rtl=True, label="")
+            with gr.Column(scale=2):
+                gr.Markdown("### المصادر", elem_classes="rtl")
+                sources = gr.Markdown(elem_classes="rtl")
 
-    with gr.Accordion("كاشف الأسلوب · Style detector (author attribution)", open=False):
-        gr.Markdown("الصق نصًّا عربيًّا لمعرفة أقرب كاتب من حيث الأسلوب (النموذج الذي اختاره التقييم).", elem_classes="rtl")
-        probe = gr.Textbox(lines=4, rtl=True, label="نص")
-        verdict = gr.Label(label="الاحتمالات", num_top_classes=5)
-        probe.change(lambda t: style_scores(t) or None, probe, verdict)
+        with gr.Accordion("كاشف الأسلوب · Style detector (author attribution)", open=False):
+            gr.Markdown("الصق نصًّا عربيًّا لمعرفة أقرب كاتب من حيث الأسلوب (النموذج الذي اختاره التقييم).", elem_classes="rtl")
+            probe = gr.Textbox(lines=4, rtl=True, label="نص")
+            verdict = gr.Label(label="الاحتمالات", num_top_classes=5)
+            probe.change(lambda t: style_scores(t) or None, probe, verdict)
 
     demo.load(switch, pid, [chat, banner, sources])
     pid.change(switch, pid, [chat, banner, sources])
     box.submit(respond, [box, chat, pid], [chat, sources, box])
 
+    with gr.Tab("من أنا؟ · Guess who"):
+        build_game_tab(PERSONAS, DETECTOR, OFFLINE)
+
 if __name__ == "__main__":
-    demo.launch(css=CSS)  # Gradio >= 6: css is a launch() argument
+    demo.launch(css=CSS + GAME_CSS)  # Gradio >= 6: css is a launch() argument

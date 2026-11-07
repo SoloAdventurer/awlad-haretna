@@ -68,7 +68,9 @@ def _bullets(items) -> str:
     return "\n".join(f"- {x}" for x in items) if items else "- —"
 
 
-def system_prompt(p: Persona) -> str:
+def system_prompt(p: Persona, cutoff: str | None = None, style_only: bool = False) -> str:
+    """`cutoff` overrides the card's anachronism reply (the game hides the death year).
+    `style_only` drops biography, themes and opinions — the game's hard mode, where only style may show."""
     c = p.card
     style = c.get("style", {})
     opinions = [f"{o['topic']}: {o['view']} (المصدر: {o.get('source', '؟')})" for o in c.get("opinions", [])]
@@ -77,13 +79,13 @@ def system_prompt(p: Persona) -> str:
         name_en=p.name_en,
         born=p.born,
         died=p.died,
-        biography=c.get("biography", "").strip(),
-        themes=_bullets(c.get("themes")),
+        biography="—" if style_only else c.get("biography", "").strip(),
+        themes="- —" if style_only else _bullets(c.get("themes")),
         register=style.get("register", ""),
         markers="، ".join(style.get("markers", [])),
         avoid="، ".join(style.get("avoid", [])),
-        opinions=_bullets(opinions),
-        cutoff=c.get("knowledge_cutoff_reply_ar", ""),
+        opinions="- —" if style_only else _bullets(opinions),
+        cutoff=cutoff if cutoff is not None else c.get("knowledge_cutoff_reply_ar", ""),
     )
 
 

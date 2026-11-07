@@ -54,6 +54,22 @@ python app/app.py
 
 Run the tests: `pytest -q` (no GPU, no model downloads, no corpus needed).
 
+## «من أنا؟» — the guessing game
+
+The second tab of the web UI hides a random author behind a blurred portrait. You have 10 questions and one
+guess, and fewer questions score more points (10 down to 1). The persona answers in its style with retrieval
+on, but it is told not to name itself, its books or its characters. A redactor (`src/awlad_haretna/game.py`)
+masks any giveaways that slip through, using the `game:` lists in each persona card. The lists of all authors
+are pooled, so a mask tells you nothing about who is speaking.
+
+- **Easy** — the persona may talk about its life in general terms.
+- **Hard** — style only: biography, themes and sourced opinions are removed from the prompt, and places,
+  years and biographical giveaways are masked.
+
+While you play, the author classifier (`train-style`) guesses after every answer. The reveal shows when it
+worked out the author. Portraits are optional: add `app/assets/portraits/<author_id>.jpg` (only images you
+have the right to use). Otherwise a silhouette is shown. The portrait is only sent to the browser at the reveal.
+
 ## Repo layout
 
 | Path | What it is |
