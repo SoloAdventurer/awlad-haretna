@@ -2,7 +2,7 @@
 
     awlad-haretna train-style                              # once, after building the dataset
     python eval/run_ablation.py --authors mahfouz          # writes runs/answers.jsonl
-    python eval/style_fidelity.py --answers runs/answers.jsonl --report reports/STYLE_FIDELITY.md
+    python eval/style_fidelity.py --answers runs/answers.jsonl --report reports/results/style_fidelity.md
 
 For every generated answer the classifier gives a probability for each author. We report, per system
 (prompt_only vs rag, …) and author: the mean probability of the INTENDED author and the share of answers
@@ -59,6 +59,15 @@ def split_copied(text: str, grams: set) -> tuple[float, str]:
     return sum(covered) / len(toks), "".join(out)
 
 
+def wilson(k: int, n: int, z: float = 1.96) -> tuple[float, float]:
+    if n == 0:
+        return float("nan"), float("nan")
+    p = k / n
+    centre = (p + z * z / (2 * n)) / (1 + z * z / n)
+    half = z * ((p * (1 - p) / n + z * z / (4 * n * n)) ** 0.5) / (1 + z * z / n)
+    return centre - half, centre + half
+
+
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--answers", type=Path, required=True)
@@ -94,7 +103,27 @@ def main() -> None:
     def mean(xs):
         return sum(xs) / len(xs) if xs else float("nan")
 
-    lines = []
+    by_model = defaultdict(lambda: (Counter(), defaultdict(list)))  # control: model → (top-1 counts, probs)
+    for r in control:
+        p = det.proba(CITATION.sub("", r["answer"]))
+        top, probs = by_model[r.get("model", "?")]
+        top[max(p, key=p.get)] += 1
+        for k, v in p.items():
+            probs[k].append(v)
+
+    # Headline: own-words top-1 with a 95% Wilson interval, and the gain over the no-persona control
+    # (the share of generic answers the classifier already gives to that author).
+    lines = ["Own-words top-1 match (main questions), 95% Wilson interval, gain over no-persona control:", "",
+             "| model | system | author | n | top-1 own words (95% CI) | control | gain |", "|---|---|---|---|---|---|---|"]
+    for key in sorted(k for k in stats if k[0] == "main"):
+        _, model, system, author = key
+        hits, n = sum(stats[key]["top_own"]), len(stats[key]["top_own"])
+        lo, hi = wilson(hits, n)
+        top = by_model[model][0] if model in by_model else None
+        base = top[author] / sum(top.values()) if top else float("nan")
+        lines.append(f"| {model} | {system} | {author} | {n} | {hits / n:.0%} ({lo:.0%}–{hi:.0%}) | "
+                     f"{base:.0%} | {hits / n - base:+.0%} |")
+    lines += ["", "Detail:", ""]
     head = ("| group | model | system | author | n | words | copied | P(intended) | top-1 | "
             "P(intended) own words | top-1 own words |")
     lines += [head, "|" + "---|" * (head.count("|") - 1)]
@@ -109,14 +138,7 @@ def main() -> None:
     for (model, system, author), c in sorted(confusion.items()):
         lines.append(f"| {model} | {system} | {author} | " + " | ".join(str(c[k]) for k in det.classes) + " |")
     if control:
-        by_model = defaultdict(lambda: (Counter(), defaultdict(list)))
-        for r in control:
-            p = det.proba(CITATION.sub("", r["answer"]))
-            top, probs = by_model[r.get("model", "?")]
-            top[max(p, key=p.get)] += 1
-            for k, v in p.items():
-                probs[k].append(v)
-        lines += ["", "Control — no persona (generic Egyptian-writer prompt): top-1 counts and mean P per author:", "",
+        lines +=["", "Control — no persona (generic Egyptian-writer prompt): top-1 counts and mean P per author:", "",
                   "| model | n | " + " | ".join(det.classes) + " |", "|---|---|" + "---|" * len(det.classes)]
         for model, (top, probs) in sorted(by_model.items()):
             lines.append(f"| {model} | {sum(top.values())} | "
