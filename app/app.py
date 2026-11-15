@@ -1,4 +1,4 @@
-"""Gradio web UI: author picker, RTL chat, sources panel, simulation banner, and the «من أنا؟» game.
+"""Gradio web UI: chat with a writer (RTL, sources, style detector) and the «من أنا؟» guessing game.
 
 Run:  python app/app.py   (add --offline to test without an LLM)
 """
@@ -11,15 +11,20 @@ import gradio as gr
 
 from awlad_haretna.config import path_for
 from awlad_haretna.loader import make_engine
-from awlad_haretna.persona import AR_NUM, list_personas
+from awlad_haretna.persona import list_personas
 
-sys.path.insert(0, str(Path(__file__).parent))  # sibling module, also when loaded via runpy (tests)
-from game_tab import GAME_CSS, build_game_tab  # noqa: E402
+sys.path.insert(0, str(Path(__file__).parent))  # sibling modules, also when loaded via runpy (tests)
+from game_tab import (
+    GAME_CSS,  # noqa: E402
+    build_game_tab,  # noqa: E402
+)
+from ui import CSS, HEAD, THEME, hero_html, persona_card, sources_html  # noqa: E402
 
 OFFLINE = "--offline" in sys.argv
 PERSONAS = list_personas(path_for("personas"))
-CHOICES = [(f"{p.name_ar} · {p.name_en}", pid) for pid, p in PERSONAS.items()]
-_engines: dict[str, object] = {}
+NAMES = {pid: p.name_ar for pid, p in PERSONAS.items()}
+FIRST = next(iter(PERSONAS))
+SUGGESTIONS = ["ما الذي يدفعك إلى الكتابة؟", "ما رأيك في الحب؟", "كيف ترى الموت؟", "ما نصيحتك لكاتب شاب؟"]
 
 
 def _load_detector():
@@ -43,83 +48,58 @@ def style_scores(text: str) -> dict[str, float]:
     return DETECTOR.proba(text)
 
 
-def style_line(text: str, pid: str) -> str:
-    sc = style_scores(text)
-    if not sc:
-        return ""
-    top = max(sc, key=sc.get)
-    mine = sc.get(pid)
-    mine_txt = f"، واحتمال أسلوب «{pid}» = {mine:.0%}" if mine is not None else ""
-    return f"\n\n---\n_كاشف الأسلوب: أقرب كاتب هو **{top}** ({sc[top]:.0%}){mine_txt}_"
-
-CSS = """
-.rtl, .rtl * { direction: rtl; text-align: right; }
-#banner { background: #fff4d6; border-radius: 8px; padding: 8px 12px; }
-"""
-
-
-def engine(pid: str):
-    if pid not in _engines:
-        _engines[pid] = make_engine(pid, offline=OFFLINE)
-    return _engines[pid]
-
-
 def switch(pid: str):
-    e = engine(pid)
-    e.reset()
-    return [{"role": "assistant", "content": e.persona.greeting}], e.persona.disclaimer, ""
+    """New conversation with `pid`; each browser session gets its own engine (and history)."""
+    e = make_engine(pid, offline=OFFLINE)
+    return e, [{"role": "assistant", "content": e.persona.greeting}], persona_card(pid, e.persona), \
+        sources_html([], {}, NAMES, pid)
 
 
-def respond(message: str, history: list, pid: str):
-    e = engine(pid)
+def respond(message: str, history: list, e):
+    if not message.strip():
+        return history, gr.update(), ""
     try:
         turn = e.ask(message)
-    except Exception as err:  # LLM server down, wrong model name, ...
-        msg = (
-            f"⚠️ تعذّر الاتصال بالنموذج اللغوي ({type(err).__name__}). "
-            "تأكد أن الخادم يعمل (مثل Ollama) وأن متغيرات AWLAD_HARETNA_LLM_* مضبوطة."
-        )
-        return history + [{"role": "user", "content": message}, {"role": "assistant", "content": msg}], "", ""
-    history = history + [
-        {"role": "user", "content": message},
-        {"role": "assistant", "content": turn.assistant},
-    ]
-    sources = "\n\n".join(
-        f"**[{str(i).translate(AR_NUM)}] {h.chunk.title}** {h.chunk.chapter} — _{h.score:.2f}_\n\n> "
-        + h.chunk.text[:400].replace("\n", " ")
-        + "…"
-        + (f"\n\n[المصدر]({h.chunk.url})" if h.chunk.url else "")
-        for i, h in enumerate(turn.hits, 1)
-    ) or "_لا مصادر_"
-    return history, sources + style_line(turn.assistant, pid), ""
+    except Exception as err:  # LLM server down, wrong model name, quota, ...
+        msg = (f"⚠️ تعذّر الاتصال بالنموذج اللغوي ({type(err).__name__}). "
+               "تأكد من إعدادات AWLAD_HARETNA_LLM_* في ملف ‎.env.")
+        return history + [{"role": "user", "content": message}, {"role": "assistant", "content": msg}], gr.update(), ""
+    history = history + [{"role": "user", "content": message}, {"role": "assistant", "content": turn.assistant}]
+    pid = e.persona.id
+    return history, sources_html(turn.hits, style_scores(turn.assistant), NAMES, pid), ""
 
 
 with gr.Blocks(title="أولاد حارتنا · Awlad Haretna") as demo:
-    gr.Markdown("# أولاد حارتنا · Awlad Haretna\nتحدّث مع كبار الأدباء العرب — بأصواتهم، ومن نصوصهم.", elem_classes="rtl")
-    with gr.Tab("حوار · Chat"):
-        with gr.Row():
-            pid = gr.Dropdown(CHOICES, value=CHOICES[0][1], label="اختر الكاتب", elem_classes="rtl")
-        banner = gr.Markdown(elem_id="banner", elem_classes="rtl")
-        with gr.Row():
-            with gr.Column(scale=3):
-                chat = gr.Chatbot(height=520, rtl=True)
-                box = gr.Textbox(placeholder="اكتب سؤالك…", rtl=True, label="")
-            with gr.Column(scale=2):
-                gr.Markdown("### المصادر", elem_classes="rtl")
-                sources = gr.Markdown(elem_classes="rtl")
+    gr.HTML(hero_html())
+    with gr.Tab("حوار"):
+        engine_state = gr.State(None)
+        pid = gr.Radio([(n, p) for p, n in NAMES.items()], value=FIRST, show_label=False,
+                       elem_classes="cards-radio")
+        with gr.Row(equal_height=False):
+            with gr.Column(scale=3, min_width=320):
+                header = gr.HTML()
+                chat = gr.Chatbot(height=500, rtl=True, show_label=False, elem_classes="chat", layout="bubble")
+                box = gr.Textbox(placeholder="اكتب سؤالك…", rtl=True, show_label=False, submit_btn="إرسال",
+                                 elem_classes="composer")
+                with gr.Row(elem_classes="suggestions"):
+                    chips = [gr.Button(s, size="sm") for s in SUGGESTIONS]
+            with gr.Column(scale=2, min_width=280):
+                sources = gr.HTML()
+                with gr.Accordion("كاشف الأسلوب — الصق نصًّا", open=False):
+                    probe = gr.Textbox(lines=4, rtl=True, show_label=False,
+                                       placeholder="الصق فقرة عربية لمعرفة أقرب كاتب إليها أسلوبًا…")
+                    verdict = gr.Label(show_label=False, num_top_classes=3)
+                    probe.change(lambda t: {NAMES.get(k, k): v for k, v in style_scores(t).items()} or None,
+                                 probe, verdict)
 
-        with gr.Accordion("كاشف الأسلوب · Style detector (author attribution)", open=False):
-            gr.Markdown("الصق نصًّا عربيًّا لمعرفة أقرب كاتب من حيث الأسلوب (النموذج الذي اختاره التقييم).", elem_classes="rtl")
-            probe = gr.Textbox(lines=4, rtl=True, label="نص")
-            verdict = gr.Label(label="الاحتمالات", num_top_classes=5)
-            probe.change(lambda t: style_scores(t) or None, probe, verdict)
+        demo.load(switch, pid, [engine_state, chat, header, sources])
+        pid.change(switch, pid, [engine_state, chat, header, sources])
+        box.submit(respond, [box, chat, engine_state], [chat, sources, box])
+        for chip in chips:
+            chip.click(lambda s: s, chip, box).then(respond, [box, chat, engine_state], [chat, sources, box])
 
-    demo.load(switch, pid, [chat, banner, sources])
-    pid.change(switch, pid, [chat, banner, sources])
-    box.submit(respond, [box, chat, pid], [chat, sources, box])
-
-    with gr.Tab("من أنا؟ · Guess who"):
+    with gr.Tab("من أنا؟"):
         build_game_tab(PERSONAS, DETECTOR, OFFLINE)
 
 if __name__ == "__main__":
-    demo.launch(css=CSS + GAME_CSS)  # Gradio >= 6: css is a launch() argument
+    demo.launch(theme=THEME, css=CSS + GAME_CSS, head=HEAD)  # Gradio >= 6: theme/css/head are launch() arguments

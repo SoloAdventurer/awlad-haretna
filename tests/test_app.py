@@ -15,13 +15,27 @@ def test_ui_builds_and_handlers_work(monkeypatch):
     monkeypatch.setattr(sys, "argv", ["app", "--offline"])
     ns = runpy.run_path(str(APP), run_name="not_main")
 
-    history, banner, _ = ns["switch"]("mahfouz")
+    engine, history, header, _ = ns["switch"]("mahfouz")
     assert history[0]["role"] == "assistant"
-    assert "محاكاة" in banner  # the simulation disclaimer is always shown
+    assert "محاكاة" in header  # the simulation disclaimer is always shown
 
-    history, _sources, cleared = ns["respond"]("من هو عاشور الناجي؟", history, "mahfouz")
+    history, _sources, cleared = ns["respond"]("من هو عاشور الناجي؟", history, engine)
     assert [m["role"] for m in history] == ["assistant", "user", "assistant"]
     assert cleared == ""
+
+    other, *_ = ns["switch"]("mahfouz")  # every session gets its own conversation
+    assert other is not engine and other.history == [] and len(engine.history) == 1
+
+
+def test_game_tab_html_pieces(monkeypatch):
+    monkeypatch.setenv("GRADIO_ANALYTICS_ENABLED", "False")
+    monkeypatch.setattr(sys, "argv", ["app", "--offline"])
+    runpy.run_path(str(APP), run_name="not_main")  # puts app/ on sys.path
+    import game_tab
+
+    names = {"hakim": "توفيق الحكيم"}
+    assert "؟" in game_tab.board_html(None, names)          # hidden portrait before a round
+    assert "<script" not in game_tab.board_html(None, names, "<script>x</script>")  # notes are escaped
 
 
 def test_style_detector_hooks_are_optional(monkeypatch):
@@ -29,5 +43,5 @@ def test_style_detector_hooks_are_optional(monkeypatch):
     monkeypatch.setattr(sys, "argv", ["app", "--offline"])
     ns = runpy.run_path(str(APP), run_name="not_main")
     assert ns["style_scores"]("نص") in ({}, ns["style_scores"]("نص"))
-    if ns["DETECTOR"] is None:  # no trained model → no extra line, no crash
-        assert ns["style_line"]("نص", "mahfouz") == ""
+    if ns["DETECTOR"] is None:  # no trained model → no meters, no crash
+        assert "كاشف الأسلوب" not in ns["sources_html"]([], {}, ns["NAMES"], "mahfouz")

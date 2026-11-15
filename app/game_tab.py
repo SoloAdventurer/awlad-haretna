@@ -6,9 +6,11 @@ the right to use. Without one, a neutral silhouette is shown.
 from __future__ import annotations
 
 import base64
+from html import escape
 from pathlib import Path
 
 import gradio as gr
+from ui import AUTHOR_COLORS, ar, meters, monogram
 
 from awlad_haretna.game import (
     GREETING,
@@ -18,25 +20,58 @@ from awlad_haretna.game import (
     blur_px,
     game_engine_kw,
     pick_author,
+    points,
 )
 from awlad_haretna.loader import load_index, make_engine
 
 PORTRAITS = Path(__file__).parent / "assets" / "portraits"
-DIFF_CHOICES = [("سهل — يجوز الحديث عن السيرة", "easy"), ("صعب — الأسلوب وحده", "hard")]
+DIFF_CHOICES = [("سهل · السيرة مسموحة", "easy"), ("صعب · الأسلوب وحده", "hard")]
+SUGGESTIONS = ["ما الذي يُضحكك؟", "صف لي شارعًا تحبه", "ما رأيك في المرأة؟", "كيف تبدأ يومك في الكتابة؟"]
 
 SILHOUETTE = """<svg viewBox="0 0 200 240" xmlns="http://www.w3.org/2000/svg" width="100%" height="100%">
-<rect width="200" height="240" fill="#d9cdb4"/><circle cx="100" cy="92" r="46" fill="#6b5b45"/>
-<path d="M22 240c4-62 38-92 78-92s74 30 78 92z" fill="#6b5b45"/></svg>"""
+<defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#e9dcc4"/>
+<stop offset="1" stop-color="#cdb994"/></linearGradient></defs>
+<rect width="200" height="240" fill="url(#g)"/><circle cx="100" cy="92" r="44" fill="#6b5b45"/>
+<path d="M24 240c4-60 36-90 76-90s72 30 76 90z" fill="#6b5b45"/></svg>"""
 
 GAME_CSS = """
-.portrait { width: 220px; height: 264px; margin: 0 auto; border-radius: 14px; overflow: hidden;
-            position: relative; box-shadow: 0 4px 18px rgba(0,0,0,.18); }
+.board { text-align: center; }
+.frame { width: 200px; height: 240px; margin: 4px auto 0; border-radius: 18px; padding: 6px;
+         background: linear-gradient(135deg, var(--brass), color-mix(in srgb, var(--brass) 55%, #fff));
+         box-shadow: var(--shadow); }
+.portrait { width: 100%; height: 100%; border-radius: 13px; overflow: hidden; position: relative; }
 .portrait .img { width: 100%; height: 100%; background-size: cover; background-position: center;
-                 transform: scale(1.15); transition: filter .8s ease; }
-.portrait .q { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
-               font-size: 84px; color: rgba(255,255,255,.85); text-shadow: 0 2px 12px rgba(0,0,0,.4); }
-.portrait .name { position: absolute; bottom: 0; width: 100%; padding: 8px; text-align: center;
-                  background: rgba(0,0,0,.55); color: #fff; font-size: 20px; }
+                 transform: scale(1.12); transition: filter 1s ease; }
+.portrait .q { position: absolute; inset: 0; display: grid; place-items: center; font-family: var(--naskh);
+               font-size: 96px; color: rgba(255,255,255,.9); text-shadow: 0 4px 18px rgba(0,0,0,.35); }
+.portrait .name { position: absolute; bottom: 0; inset-inline: 0; padding: 10px 6px; color: #fff; font-family: var(--naskh);
+                  font-size: 24px; background: linear-gradient(transparent, rgba(0,0,0,.7)); }
+.dots { display: flex; justify-content: center; gap: 6px; margin: 16px 0 6px; }
+.dots i { width: 10px; height: 10px; border-radius: 50%; background: color-mix(in srgb, var(--muted) 25%, transparent); }
+.dots i.used { background: var(--brass); }
+.stake { font-size: 14px; color: var(--muted); }
+.stake b { color: var(--ink); font-size: 18px; }
+.status { margin-top: 8px; font-size: 14px; color: var(--ink); min-height: 1.4em; }
+.status.alert { color: var(--bad); font-weight: 700; }
+.scoreboard { display: flex; gap: 8px; justify-content: center; direction: rtl; }
+.controls { align-items: center !important; }
+.controls .start { height: 52px; font-size: 17px !important; }
+.stat { flex: 1; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 6px 10px;
+        text-align: center; }
+.stat b { display: block; font-size: 20px; color: var(--ink); font-variant-numeric: tabular-nums; }
+.stat span { font-size: 12px; color: var(--muted); }
+.intro { color: var(--muted); font-size: 15px; text-align: center; margin: 0 auto 6px; max-width: 640px; }
+.reveal { margin-top: 6px; animation: rise .45s ease both; }
+.reveal .verdict { display: flex; gap: 14px; align-items: center; }
+.reveal .verdict h2 { font-family: var(--naskh); font-size: 30px; margin: 0; }
+.reveal .badge { padding: 4px 12px; border-radius: 999px; font-weight: 700; font-size: 14px; color: #fff; }
+.reveal .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 18px; margin-top: 14px; }
+.timeline .step { display: grid; grid-template-columns: 4.5em 1fr; gap: 8px; align-items: center; font-size: 13px; margin: 4px 0; }
+.timeline .seg { height: 10px; border-radius: 99px; }
+.legend span { display: inline-flex; align-items: center; gap: 5px; margin-left: 12px; font-size: 12px; color: var(--muted); }
+.legend i { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
+.guess-panel { margin-top: 14px; border-radius: 18px !important; overflow: hidden; }
+@keyframes rise { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
 """
 
 
@@ -52,9 +87,65 @@ def _portrait_url(author: str | None) -> str:
 def portrait_html(author: str | None, blur: float, name: str | None = None) -> str:
     # the real portrait is only sent to the browser once revealed: a blurred <img> can be un-blurred in devtools
     url = _portrait_url(author if name else None)
-    overlay = f'<div class="name">{name}</div>' if name else '<div class="q">؟</div>'
-    return (f'<div class="portrait"><div class="img" style="background-image:url({url});'
-            f'filter: blur({blur}px) grayscale({0 if name else 60}%)"></div>{overlay}</div>')
+    overlay = f'<div class="name">{escape(name)}</div>' if name else '<div class="q">؟</div>'
+    return (f'<div class="frame"><div class="portrait"><div class="img" style="background-image:url({url});'
+            f'filter: blur({blur}px) grayscale({0 if name else 50}%)"></div>{overlay}</div></div>')
+
+
+def board_html(rnd: Round | None, names: dict[str, str], note: str = "") -> str:
+    asked = rnd.asked if rnd else 0
+    revealed = rnd is not None and rnd.over
+    portrait = portrait_html(rnd.author if revealed else None, 0 if revealed else blur_px(asked),
+                             names[rnd.author] if revealed else None)
+    dots = "".join(f'<i class="{"used" if i < asked else ""}"></i>' for i in range(MAX_QUESTIONS))
+    if rnd is None:
+        stake, status = "", "اختر المستوى ثم ابدأ جولة جديدة."
+    elif revealed:
+        stake, status = "", "انتهت الجولة."
+    else:
+        stake = f"الجائزة إن أصبت الآن: <b>{ar(points(True, max(asked, 1)))}</b> نقاط"
+        status = (f"بقي {ar(MAX_QUESTIONS - asked)} من {ar(MAX_QUESTIONS)} أسئلة" if rnd.can_ask
+                  else "انتهت أسئلتك — خمّن الآن!")
+    alert = " alert" if note or (rnd and not rnd.over and not rnd.can_ask) else ""
+    return (f'<div class="card board">{portrait}<div class="dots">{dots}</div><div class="stake">{stake}</div>'
+            f'<div class="status{alert}">{escape(note) if note else status}</div></div>')
+
+
+def scoreboard_html(score: dict) -> str:
+    acc = f"{score['correct'] / score['rounds']:.0%}" if score["rounds"] else "—"
+    stats = [(score["total"], "نقطة"), (score["rounds"], "جولة"), (acc, "دقة")]
+    return '<div class="scoreboard">' + "".join(
+        f'<div class="stat"><b>{ar(v)}</b><span>{label}</span></div>' for v, label in stats) + "</div>"
+
+
+def reveal_html(rnd: Round, res: dict, names: dict[str, str], disclaimer: str, has_detector: bool) -> str:
+    who = names[rnd.author]
+    ok = res["correct"]
+    badge = (f'<span class="badge" style="background:var(--good)">أصبت · {ar(res["points"])} نقاط</span>' if ok
+             else '<span class="badge" style="background:var(--bad)">لم تُصب</span>')
+    verdict = (f'<div class="verdict">{monogram(rnd.author, who)}<div>'
+               f'<div class="eyebrow">كان محدّثك</div><h2>{escape(who)}</h2></div>{badge}</div>')
+    cols = []
+    if has_detector and rnd.clues:
+        at = res["detective_solved_at"]
+        head = (f"عرفه بعد السؤال {ar(at)} ولم يتراجع." if at else "لم يستقر على الإجابة الصحيحة.")
+        steps = []
+        for i, c in enumerate(rnd.clues, 1):
+            segs = "".join(f'<div class="seg" style="flex:{p:.3f};background:{AUTHOR_COLORS.get(a, "#999")}"></div>'
+                           for a, p in sorted(c.detective.items()))
+            steps.append(f'<div class="step"><span>بعد {ar(i)}</span><div style="display:flex;gap:2px">{segs}</div></div>')
+        legend = "".join(f'<span><i style="background:{AUTHOR_COLORS.get(a, "#999")}"></i>{escape(n)}</span>'
+                         for a, n in sorted(names.items()))
+        final = meters(rnd.clues[-1].detective, names, rnd.author)
+        cols.append(f'<div class="timeline"><div class="eyebrow">🕵️ كاشف الأسلوب</div><p>{head}</p>{"".join(steps)}'
+                    f'<div class="legend" style="margin-top:6px">{legend}</div>'
+                    f'<div style="margin-top:12px">{final}</div></div>')
+    books = sorted({b for c in rnd.clues for b in c.books})
+    if books:
+        chips = "".join(f'<span class="chip">«{escape(b)}»</span>' for b in books)
+        cols.append(f'<div><div class="eyebrow">📚 استند في إجاباته إلى</div><div style="margin-top:6px">{chips}</div></div>')
+    grid = f'<div class="grid">{"".join(cols)}</div>' if cols else ""
+    return f'<div class="card reveal">{verdict}{grid}<div class="note">{escape(disclaimer)}</div></div>'
 
 
 def build_game_tab(personas: dict, detector, offline: bool) -> None:
@@ -64,85 +155,71 @@ def build_game_tab(personas: dict, detector, offline: bool) -> None:
     )
     names = {pid: p.name_ar for pid, p in personas.items()}
 
-    def status(rnd: Round | None) -> str:
-        if rnd is None:
-            return "اضغط «جولة جديدة» لتبدأ."
-        if rnd.over:
-            return "انتهت الجولة — ابدأ جولة جديدة."
-        left = MAX_QUESTIONS - rnd.asked
-        return f"الأسئلة المتبقية: **{left}** من {MAX_QUESTIONS} · خمّن متى شئت — كلما أسرعت زادت نقاطك."
-
-    def score_line(score: dict) -> str:
-        return f"🏆 النقاط: **{score['total']}** · الجولات: {score['rounds']} · الإصابات: {score['correct']}"
-
     def new_round(difficulty: str, score: dict):
         author = pick_author(list(personas), score.get("last"))
         engine = make_engine(author, offline=offline, **game_engine_kw(difficulty))
         rnd = Round(author, difficulty, engine, redactor, detector)
-        score = {**score, "last": author}
-        return (rnd, score, [{"role": "assistant", "content": GREETING}], portrait_html(None, blur_px(0)),
-                status(rnd), "", gr.update(value=None, interactive=True), gr.update(interactive=True))
+        return (rnd, {**score, "last": author}, [{"role": "assistant", "content": GREETING}], board_html(rnd, names),
+                gr.update(value="", visible=False), gr.update(value=None, interactive=True),
+                gr.update(interactive=True))
 
     def ask(message: str, history: list, rnd: Round | None):
         if not message.strip():
-            return history, rnd, gr.update(), status(rnd), ""
-        if rnd is None or not rnd.can_ask:
-            return history, rnd, gr.update(), status(rnd) + (" **حان وقت التخمين!**" if rnd and not rnd.over else ""), ""
+            return history, rnd, gr.update(), ""
+        if rnd is None:
+            return history, rnd, board_html(None, names, "ابدأ جولة جديدة أولًا."), message
+        if not rnd.can_ask:
+            return history, rnd, board_html(rnd, names), ""
         try:
-            clue = rnd.ask(message)
-            reply = clue.answer
+            reply = rnd.ask(message).answer
         except Exception as err:  # LLM down, quota, …
             reply = f"⚠️ تعذّر الاتصال بالنموذج اللغوي ({type(err).__name__})."
         history = history + [{"role": "user", "content": message}, {"role": "assistant", "content": reply}]
-        st = status(rnd) + (" **انتهت أسئلتك — خمّن الآن!**" if not rnd.can_ask and not rnd.over else "")
-        return history, rnd, portrait_html(None, blur_px(rnd.asked)), st, ""
+        return history, rnd, board_html(rnd, names), ""
 
     def guess(choice: str | None, rnd: Round | None, score: dict):
-        if rnd is None or rnd.over or not choice:
-            hint = "اختر كاتبًا أولًا." if rnd is not None and not rnd.over else gr.update()
-            return rnd, score, gr.update(), gr.update(), hint, gr.update(), gr.update()
+        if rnd is None or rnd.over:
+            return rnd, score, gr.update(), gr.update(), gr.update(), gr.update()
+        if not choice:
+            return rnd, score, board_html(rnd, names, "اختر كاتبًا أولًا."), gr.update(), gr.update(), gr.update()
         res = rnd.make_guess(choice)
         score = {**score, "total": score["total"] + res["points"], "rounds": score["rounds"] + 1,
                  "correct": score["correct"] + res["correct"]}
-        who = names[rnd.author]
-        lines = [f"## {'✅ أصبت!' if res['correct'] else '❌ لم تُصب.'} كان محدّثك: **{who}**",
-                 f"نقاط هذه الجولة: **{res['points']}** (بعد {rnd.asked} سؤال)"]
-        if detector is not None and rnd.clues:
-            at = res["detective_solved_at"]
-            lines.append("🕵️ **كاشف الأسلوب** (مصنِّف المؤلف): "
-                         + (f"عرفه بعد **{at}** سؤال وثبت عليه." if at else "لم يستقر على الإجابة الصحيحة."))
-            for i, c in enumerate(rnd.clues, 1):
-                top = max(c.detective, key=c.detective.get)
-                lines.append(f"- بعد السؤال {i}: {names.get(top, top)} ({c.detective[top]:.0%})")
-        books = sorted({b for c in rnd.clues for b in c.books})
-        if books:
-            lines.append("📚 استند في إجاباته إلى: " + "، ".join(f"«{b}»" for b in books))
-        lines.append(f"\n_{personas[rnd.author].disclaimer}_")
-        return (rnd, score, portrait_html(rnd.author, 0, who), status(rnd), "\n\n".join(lines),
-                score_line(score), gr.update(interactive=False))
+        card = reveal_html(rnd, res, names, personas[rnd.author].disclaimer, detector is not None)
+        return (rnd, score, board_html(rnd, names), gr.update(value=card, visible=True), scoreboard_html(score),
+                gr.update(interactive=False))
 
     rnd_state = gr.State(None)
     score_state = gr.State({"total": 0, "rounds": 0, "correct": 0, "last": None})
 
-    gr.Markdown("## من أنا؟\nأحد الأدباء يختبئ خلف الصورة. حاوره، ثم خمّن من هو. "
-                "كل سؤال يكشف الصورة قليلًا — لكنه يُنقص نقاطك.", elem_classes="rtl")
-    with gr.Row():
-        difficulty = gr.Radio(DIFF_CHOICES, value="easy", label="المستوى", elem_classes="rtl")
-        start = gr.Button("🎲 جولة جديدة", variant="primary")
-        score_md = gr.Markdown(score_line(score_state.value), elem_classes="rtl")
-    with gr.Row():
-        with gr.Column(scale=1, min_width=240):
-            portrait = gr.HTML(portrait_html(None, blur_px(0)))
-            status_md = gr.Markdown(status(None), elem_classes="rtl")
-            pick = gr.Radio([(n, pid) for pid, n in names.items()], label="من تظنه؟", elem_classes="rtl")
-            guess_btn = gr.Button("خمّن", variant="secondary")
-        with gr.Column(scale=3):
-            chat = gr.Chatbot(height=460, rtl=True)
-            box = gr.Textbox(placeholder="اسأله عن الحب، الموت، المدينة، الكتابة…", rtl=True, label="")
-    reveal = gr.Markdown(elem_classes="rtl")
+    gr.HTML('<p class="intro">أحد الأدباء يختبئ خلف الصورة. حاوره، ثم خمّن من هو. '
+            "كل سؤال يكشف الصورة قليلًا… لكنه يُنقص جائزتك.</p>")
+    with gr.Row(equal_height=False, elem_classes="controls"):
+        difficulty = gr.Radio(DIFF_CHOICES, value="easy", show_label=False, elem_classes=["cards-radio", "segmented"],
+                              scale=3, container=False)
+        start = gr.Button("جولة جديدة", variant="primary", scale=1, min_width=150, elem_classes="start")
+    reveal = gr.HTML(visible=False)
+    with gr.Row(equal_height=False):
+        with gr.Column(scale=1, min_width=260):
+            score_md = gr.HTML(scoreboard_html(score_state.value))
+            board = gr.HTML(board_html(None, names))
+        with gr.Column(scale=3, min_width=320):
+            chat = gr.Chatbot(height=470, rtl=True, show_label=False, elem_classes="chat", layout="bubble",
+                              placeholder="<div class='empty'>ابدأ جولة جديدة… ثم اسأل ما شئت.</div>")
+            box = gr.Textbox(placeholder="اسأله عن الحب، الموت، المدينة، الكتابة…", rtl=True, show_label=False,
+                             submit_btn="إرسال", elem_classes="composer")
+            with gr.Row(elem_classes="suggestions"):
+                chips = [gr.Button(s, size="sm") for s in SUGGESTIONS]
+            with gr.Group(elem_classes="guess-panel"):
+                pick = gr.Radio([(n, pid) for pid, n in names.items()], label="من تظنه؟", elem_classes="cards-radio")
+                guess_btn = gr.Button("خمّن", variant="primary")
 
     start.click(new_round, [difficulty, score_state],
-                [rnd_state, score_state, chat, portrait, status_md, reveal, pick, guess_btn])
-    box.submit(ask, [box, chat, rnd_state], [chat, rnd_state, portrait, status_md, box])
+                [rnd_state, score_state, chat, board, reveal, pick, guess_btn])
+    box.submit(ask, [box, chat, rnd_state], [chat, rnd_state, board, box])
+    for chip in chips:
+        chip.click(lambda s: s, chip, box).then(ask, [box, chat, rnd_state], [chat, rnd_state, board, box])
     guess_btn.click(guess, [pick, rnd_state, score_state],
-                    [rnd_state, score_state, portrait, status_md, reveal, score_md, guess_btn])
+                    [rnd_state, score_state, board, reveal, score_md, guess_btn]).then(
+        None, js="() => setTimeout(() => document.querySelector('.reveal')?.scrollIntoView("
+                 "{behavior: 'smooth', block: 'center'}), 150)")
