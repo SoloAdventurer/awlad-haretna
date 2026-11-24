@@ -137,36 +137,37 @@ Mohamed merges. Only the freeze run (§5, K4) commits files under `reports/`.
 
 ### Karim: advanced models, then error analysis
 
-**K1. Smoke-test the transformer on Google Colab (Wed 25 Nov).** Mohamed already ran
-`nlp/finetune.py` once on 23 Nov (200 passages per split, 1 epoch, GTX 1650, torch 2.6, transformers
-5.22). It works end to end: val macro-F1 0.846, test 0.836 on that tiny sample. The `LOAD REPORT` table
-of UNEXPECTED/MISSING keys at the start is normal, because the classification head is new. You still do
-this quick run to check your Colab setup before the full one.
+**K1. Smoke-test the transformer on Google Colab (Wed 25 Nov).** Use the ready-made notebook
+**`notebooks/finetune_colab.ipynb`** in the repo. It needs no GitHub token. You upload two files and it
+does the rest.
 
-1. In Colab, set Runtime → Change runtime type → **T4 GPU**.
-2. Put `dataset.csv` in your own Drive, then:
+Mohamed already ran `nlp/finetune.py` once on 23 Nov (200 passages per split, 1 epoch, GTX 1650,
+torch 2.6, transformers 5.22). It works end to end: val macro-F1 0.846, test 0.836 on that tiny
+sample. The `LOAD REPORT` table of UNEXPECTED/MISSING keys at the start is normal, because the
+classification head is new. You still do the quick run to check your Colab setup before the full one.
 
-```python
-from google.colab import drive; drive.mount('/content/drive')
-import getpass; tok = getpass.getpass('GitHub token: ')   # fine-grained, read-only, this repo only
-!git clone https://{tok}@github.com/SoloAdventurer/awlad-haretna.git
-%cd awlad-haretna
-!pip install -q -e .
-!mkdir -p data/processed && cp "/content/drive/MyDrive/<your folder>/dataset.csv" data/processed/
-!python -m awlad_haretna.nlp.finetune --limit 200 --epochs 1      # should finish in a few minutes
-```
+1. On your computer, in the repo folder, make `src.zip`:
+   `python -c "import shutil; shutil.make_archive('src', 'zip', '.', 'src')"`
+2. Open `notebooks/finetune_colab.ipynb` in Colab (File → Upload notebook), and set
+   Runtime → Change runtime type → **T4 GPU**.
+3. Run the cells in order. When asked, upload `src.zip` and `data/processed/dataset.csv`.
+4. Section 2 of the notebook is the smoke test (`--limit 200 --epochs 1`, about a minute).
 
 If it crashes on Colab, it's most likely a library-version difference. Fix it on your branch, keep
 the fix small, and write down what you changed.
 
-**K2. Full fine-tune (Wed 25 – Thu 26 Nov).**
+**K2. Full fine-tune (Wed 25 – Thu 26 Nov).** Run sections 3 and 4 of the same notebook:
 
 ```python
-!python -m awlad_haretna.nlp.finetune --epochs 3 --batch-size 16 --max-len 256 --lr 2e-5
+!python -m awlad_haretna.nlp.finetune --epochs 3 --max-len 320 --out reports/results
 ```
 
-- Writes `reports/results/transformer_results.csv`, `transformer_predictions.csv` and
-  `transformer_val_predictions.csv`. **Download all three right away**, because the Colab disk is wiped.
+- This is the official setting: 3 epochs, batch size 16, **max length 320 tokens** (a 150-word Arabic
+  passage is roughly 200–300 tokens, so 320 avoids cutting passages short), learning rate 2e-5. About
+  10–20 minutes on a T4.
+- Section 4 downloads `transformer_results.csv`, `transformer_predictions.csv` and
+  `transformer_val_predictions.csv`. **Download them right away**, because the Colab disk is wiped.
+  Put them in `reports/results/` on your computer.
 - Record for the report: model `CAMeL-Lab/bert-base-arabic-camelbert-msa`, epochs, batch size, max
   length, learning rate, warm-up 10%, class-weighted loss, best epoch chosen on **validation** F1,
   training time, and the GPU used.
@@ -174,17 +175,21 @@ the fix small, and write down what you changed.
   reports/results_arabert`. That gives a two-transformer comparison table in the report. The automatic
   merge only picks up `reports/results/`, so keep the second run in its own folder.
 
-**K3. multilingual-e5 sentence embeddings (Thu 26 Nov).** This is already wired into E1 and E6. It only
-needs a GPU and the model download. You'll do it as part of K4. In the meantime, read
-`nlp/representations.py` (the `sbert` class) so you can describe it: it embeds each passage with
-`intfloat/multilingual-e5-base` and puts logistic regression, an SVM or an MLP on top.
+**K3. multilingual-e5 sentence embeddings (Thu 26 Nov).** This is already wired into E1 and E6, and it
+runs as part of K4. In the meantime, read `nlp/representations.py` (the `sbert` class) so you can
+describe it: it embeds each passage with `intfloat/multilingual-e5-base` and puts logistic regression,
+an SVM or an MLP on top. Optional: run `awlad-haretna experiments --only e1` once beforehand so the
+model download and embedding cache are ready. Don't commit that run.
 
-**K4. The freeze run (Sat 28 Nov). This one run produces the final numbers.** On Colab with a GPU:
+**K4. The freeze run (Sat 28 Nov). This one run produces the final numbers.** Run it on your own
+computer, in the repo, with the three transformer CSVs from K2 in `reports/results/`:
 
-```python
-# put the 3 transformer CSVs from K2 into reports/results/ first
-!awlad-haretna experiments          # full E1–E6, WITH e5 (no --no-sbert), merges the transformer
+```bash
+awlad-haretna experiments          # full E1–E6, WITH e5 (no --no-sbert), merges the transformer
 ```
+
+On a CPU, e5 adds roughly 20–40 minutes to the usual 20–30, so start it early. If your machine is too
+slow, ask Mohamed to run it on his GPU.
 
 This rewrites `reports/RESULTS.md`, `reports/ERROR_ANALYSIS.md`, `reports/results/all_results.csv` and
 `best_config.json`. Commit **only those files plus `transformer_results.csv`** to your branch and open
