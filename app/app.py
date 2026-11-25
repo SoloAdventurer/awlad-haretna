@@ -48,6 +48,18 @@ def style_scores(text: str) -> dict[str, float]:
     return DETECTOR.proba(text)
 
 
+def probe_view(text: str):
+    """Style detector panel: probabilities plus a verdict that says 'unknown' below the threshold."""
+    if DETECTOR is None or not text.strip():
+        return None, ""
+    label, conf, scores = DETECTOR.identify(text)
+    bars = {NAMES.get(k, k): v for k, v in scores.items()}
+    if label == "unknown":
+        return bars, (f"**غير معروف** — لا يشبه النص أسلوب أيٍّ من الكتّاب المعروفين بدرجة كافية "
+                      f"(أعلى احتمال {conf:.0%}، والحدّ الأدنى {DETECTOR.threshold:.0%}).")
+    return bars, f"**الأقرب أسلوبًا: {NAMES.get(label, label)}** ({conf:.0%})"
+
+
 def switch(pid: str):
     """New conversation with `pid`; each browser session gets its own engine (and history)."""
     e = make_engine(pid, offline=OFFLINE)
@@ -89,8 +101,8 @@ with gr.Blocks(title="أولاد حارتنا · Awlad Haretna") as demo:
                     probe = gr.Textbox(lines=4, rtl=True, show_label=False,
                                        placeholder="الصق فقرة عربية لمعرفة أقرب كاتب إليها أسلوبًا…")
                     verdict = gr.Label(show_label=False, num_top_classes=3)
-                    probe.change(lambda t: {NAMES.get(k, k): v for k, v in style_scores(t).items()} or None,
-                                 probe, verdict)
+                    verdict_note = gr.Markdown(rtl=True)
+                    probe.change(probe_view, probe, [verdict, verdict_note])
 
         demo.load(switch, pid, [engine_state, chat, header, sources])
         pid.change(switch, pid, [engine_state, chat, header, sources])

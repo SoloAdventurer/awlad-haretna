@@ -130,3 +130,16 @@ def test_min_score_is_picked_per_backend(monkeypatch, tmp_path):
     monkeypatch.setattr(loader, "path_for", fake_path_for)  # no index on disk → default backend
     eng = loader.make_engine("mahfouz", offline=True)
     assert eng.min_score == loader.load_config()["retrieval"]["min_score"]["e5"]
+
+
+def test_text_import_creates_book_like_raw_layout(tmp_path):
+    import json
+
+    from awlad_haretna.data.text_import import import_text
+
+    f = tmp_path / "my essay.txt"
+    f.write_text("﻿هذا نص عربي قصير\r\n\r\n\r\nفقرة ثانية", encoding="utf-8")
+    out = import_text(f, "me", tmp_path / "raw")
+    meta = json.loads((out / "meta.json").read_text(encoding="utf-8"))
+    assert meta["author"] == "me" and meta["n_words"] == 6 and meta["title"] == "my essay"
+    assert "\r" not in (out / "book.txt").read_text(encoding="utf-8")

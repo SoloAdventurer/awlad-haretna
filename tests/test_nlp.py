@@ -193,3 +193,74 @@ def test_random_passage_split_inflates_scores_when_books_have_their_own_names(tm
     held = res[res.split == "test (held-out books)"]["f1_macro"].mean()
     rand = res[res.split == "test (random passages)"]["f1_macro"].mean()
     assert rand > held + 0.15, f"random split {rand:.2f} should clearly beat held-out books {held:.2f}"
+
+
+# ------------------------------------------------------------ open-set ("unknown author")
+def test_threshold_keeps_the_requested_share_of_known_passages():
+    from awlad_haretna.nlp.openset import UNKNOWN, decide, pick_threshold
+
+    conf = np.linspace(0.4, 1.0, 101)
+    thr = pick_threshold(conf, keep=0.9)
+    assert abs((conf >= thr).mean() - 0.9) < 0.02
+    out = decide(["a", "b", "c"], [0.99, 0.5, 0.1], 0.6)
+    assert list(out) == ["a", UNKNOWN, UNKNOWN]
+
+
+def test_open_set_metrics_count_unknown_as_its_own_class():
+    from awlad_haretna.nlp.openset import open_set_metrics
+
+    m = open_set_metrics(
+        known_true=["a", "a", "b", "b"], known_pred=["a", "a", "b", "a"], known_conf=[0.9, 0.9, 0.9, 0.3],
+        unk_pred=["a", "b"], unk_conf=[0.2, 0.95], threshold=0.5,
+    )
+    assert m["known_accepted"] == 0.75 and m["unknown_rejected"] == 0.5
+    assert m["known_acc_if_accepted"] == 1.0 and 0 < m["open_set_f1"] < 1
+
+
+def test_leave_one_author_out_and_report(df, tmp_path):
+    from awlad_haretna.nlp.experiments import Spec
+    from awlad_haretna.nlp.openset import run_open_set
+
+    spec = Spec("open-set", "tfidf_char", "lr", "raw", rep_params={"max_features": 5000})
+    info = run_open_set(df, tmp_path, spec=spec, keep=0.9, log=lambda *_: None)
+    loao = pd.read_csv(tmp_path / "results" / "open_set_loao.csv")
+    assert sorted(loao["unknown_author"]) == AUTHORS
+    assert loao["known_accepted"].between(0.7, 1.0).all()      # threshold was set to keep ~90% of known validation
+    assert loao["auroc"].between(0, 1).all()
+    md = (tmp_path / "OPEN_SET.md").read_text(encoding="utf-8")
+    assert "Leave-one-author-out" in md and "validation" in md
+    assert 0.0 < info["threshold"] <= 1.0
+
+
+def test_external_unknown_author_is_rejected_more_often_than_known_ones(tmp_path):
+    from awlad_haretna.nlp.experiments import Spec
+    from awlad_haretna.nlp.openset import external_unknown
+
+    raw = make_corpus(tmp_path, authors=(*AUTHORS, "delta"), books=4, seed=5)
+    full = build_dataset([*AUTHORS, "delta"], raw)
+    known, unknown = full[full.author.isin(AUTHORS)], full[full.author == "delta"].assign(split="unknown")
+    spec = Spec("open-set", "tfidf_char", "lr", "raw", rep_params={"max_features": 5000})
+    r = external_unknown(known, unknown, spec, keep=0.95, log=lambda *_: None)
+    assert r["overall"]["known_accepted"] > 0.85
+    assert r["overall"]["unknown_rejected"] > 1 - r["overall"]["known_accepted"]  # better than rejecting at random
+    assert r["unknown_conf_mean"] < r["known_conf_mean"]
+
+
+def test_style_detector_threshold_roundtrip_and_old_files(df, tmp_path):
+    import joblib
+
+    det = train_style_detector(df, "tfidf_char", "lr", preprocess="raw", keep=0.95)
+    assert det.threshold is not None
+    row = df[df.split == "test"].iloc[0]
+    label, conf, _ = det.identify(row["text"])
+    assert label == row["author"] and conf >= det.threshold
+
+    det.save(tmp_path / "d.joblib")
+    assert StyleDetector.load(tmp_path / "d.joblib").threshold == det.threshold
+
+    det.threshold = 1.01                       # impossible to reach → everything is "unknown"
+    assert det.identify(row["text"])[0] == "unknown"
+
+    joblib.dump(det.pipe, tmp_path / "old.joblib")  # files saved before thresholds existed still load
+    old = StyleDetector.load(tmp_path / "old.joblib")
+    assert old.threshold is None and old.identify(row["text"])[0] in AUTHORS

@@ -1,6 +1,7 @@
 paths:
   raw: data/raw
   epub: data/epub
+  text: data/text
   processed: data/processed
   cache: data/cache
   indexes: indexes

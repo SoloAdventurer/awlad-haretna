@@ -1,7 +1,7 @@
 """awlad-haretna CLI
 
 Data       import-epub · scrape · stats
-NLP task   dataset · eda · experiments · error-analysis · train-style      (author attribution)
+NLP task   dataset · eda · experiments · error-analysis · open-set · train-style   (author attribution)
 Chatbot    build · chat                                                    (RAG personas)
 """
 from __future__ import annotations
@@ -40,6 +40,27 @@ def import_epub_cmd(author: str = typer.Option(..., help="persona id, e.g. mahfo
         out = import_epub(f, author, path_for("raw"))
         meta = json.loads((out / "meta.json").read_text(encoding="utf-8"))
         console.print(f"✓ {meta['title']} — {meta['n_words']:,} words")
+
+
+@app.command("import-text")
+def import_text_cmd(
+    author: str = typer.Option(..., help="author id, e.g. me"),
+    folder: Annotated[Path | None, typer.Option(help="folder of .txt files (default: data/text/AUTHOR/)")] = None,
+):
+    """Import plain-text files (your own writing, notes, articles) as 'books' for an author id."""
+    from .data.text_import import import_text
+
+    src = folder or path_for("text", author)
+    files = sorted(Path(src).glob("*.txt"))
+    if not files:
+        console.print(f"[red]No .txt files in {src}[/red]")
+        raise typer.Exit(1)
+    for f in files:
+        out = import_text(f, author, path_for("raw"))
+        meta = json.loads((out / "meta.json").read_text(encoding="utf-8"))
+        console.print(f"✓ {meta['title']} — {meta['n_words']:,} words")
+    if len(files) < 2:
+        console.print("[yellow]Only one file: split your text into at least 2 files (3+ to be used as a known author).[/yellow]")
 
 
 @app.command()
@@ -109,6 +130,8 @@ def dataset(
     authors: str = typer.Option(..., help="comma-separated author ids with imported books, e.g. mahfouz,taha_hussein,hakim"),
     words: int = typer.Option(None, help="target words per passage (default: config)"),
     max_per_book: int = typer.Option(0, help="cap passages per book (0 = no cap)"),
+    unknown: str = typer.Option("", help="comma-separated OTHER authors (imported, never trained on) for the "
+                                         "open-set 'unknown author' test → data/processed/unknown.csv"),
 ):
     """Build the labelled passage dataset with a book-level train/val/test split."""
     from .nlp.dataset import build_dataset, summary
@@ -133,6 +156,20 @@ def dataset(
     if s["n_passages"] < 5000:
         console.print("[yellow]Requirement 2 asks for ≥ 5,000 instances (unless justified): add books/authors "
                       "or lower --words.[/yellow]")
+    if unknown.strip():
+        names = [a.strip() for a in unknown.split(",") if a.strip()]
+        overlap = set(names) & set(df["author"])
+        if overlap:
+            console.print(f"[red]{', '.join(sorted(overlap))} is already a known author; --unknown must be other writers.[/red]")
+            raise typer.Exit(1)
+        udf = build_dataset(
+            names, path_for("raw"), target_words=words or cfg["passage_words"], min_words=cfg["min_words"],
+            max_per_book=max_per_book or None, seed=cfg["seed"],
+        )
+        udf["split"] = "unknown"
+        uout = path_for("processed", "unknown.csv")
+        udf.to_csv(uout, index=False)
+        console.print(f"✓ {len(udf):,} passages by unknown authors ({', '.join(names)}) → {uout} (never used for training)")
 
 
 @app.command()
@@ -184,18 +221,59 @@ def error_analysis_cmd():
     console.print(f"✓ {len(errors)} failure cases → {path_for('reports', 'ERROR_ANALYSIS.md')}")
 
 
+@app.command("open-set")
+def open_set_cmd(
+    keep: float = typer.Option(0.95, help="share of known-author validation passages the threshold must still accept"),
+    unknown_csv: Annotated[
+        Path | None, typer.Option(help="passages by other authors (default: data/processed/unknown.csv if it exists)")
+    ] = None,
+    representation: str = typer.Option(None, help="default: the best configuration from `experiments`"),
+    preprocess: str = typer.Option(None),
+    model: str = typer.Option(None),
+):
+    """Test 'unknown author' rejection: leave-one-author-out, plus real unknown authors if available."""
+    import pandas as pd
+
+    from .nlp.experiments import Spec
+    from .nlp.openset import default_spec, run_open_set
+
+    df = _load_dataset()
+    spec = default_spec(path_for("reports"))
+    if representation or preprocess or model:
+        spec = Spec("open-set", representation or spec.representation, model or spec.model, preprocess or spec.preprocess)
+    ucsv = unknown_csv or path_for("processed", "unknown.csv")
+    unknown = pd.read_csv(ucsv) if Path(ucsv).exists() else None
+    if unknown is None:
+        console.print("[yellow]No unknown-author passages found: only leave-one-author-out will run. For the realistic "
+                      "test import 1-2 other writers and run `dataset --authors ... --unknown other1,other2`.[/yellow]")
+    info = run_open_set(df, path_for("reports"), unknown=unknown, spec=spec, keep=keep, cache_dir=path_for("cache"),
+                        log=lambda m: console.print(m, markup=False, highlight=False))
+    console.print(f"✓ {spec.name}: threshold {info['threshold']} keeps {keep:.0%} of known validation passages")
+    console.print(f"  → {path_for('reports', 'OPEN_SET.md')}")
+
+
 @app.command("train-style")
 def train_style(
-    representation: str = typer.Option("tfidf_char", help="tfidf_char | tfidf_word | fasttext_avg | ..."),
-    model: str = typer.Option("lr", help="lr | svm | nb | mlp"),
+    representation: str = typer.Option(None, help="default: the best configuration from `experiments`"),
+    model: str = typer.Option(None, help="lr | svm | nb | mlp"),
+    preprocess: str = typer.Option(None),
+    keep: float = typer.Option(0.95, help="'unknown author' threshold keeps this share of known validation passages"),
+    no_threshold: bool = typer.Option(False, help="train without an 'unknown author' threshold"),
 ):
     """Train the final author classifier on all passages → models/style_detector.joblib (used by the demo)."""
+    from .nlp.openset import default_spec
     from .nlp.style import train_style_detector
 
-    det = train_style_detector(_load_dataset(), representation, model, cache_dir=path_for("cache"))
+    spec = default_spec(path_for("reports"))
+    det = train_style_detector(
+        _load_dataset(), representation or spec.representation, model or spec.model, cache_dir=path_for("cache"),
+        preprocess=preprocess or (spec.preprocess if not (representation or model) else None),
+        keep=None if no_threshold else keep,
+    )
     out = path_for("models", "style_detector.joblib")
     det.save(out)
-    console.print(f"✓ style detector for {det.classes} → {out}")
+    note = f", unknown-author threshold {det.threshold}" if det.threshold is not None else ""
+    console.print(f"✓ style detector for {det.classes}{note} → {out}")
 
 
 @app.command()

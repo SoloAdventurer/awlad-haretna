@@ -45,3 +45,13 @@ def test_style_detector_hooks_are_optional(monkeypatch):
     assert ns["style_scores"]("نص") in ({}, ns["style_scores"]("نص"))
     if ns["DETECTOR"] is None:  # no trained model → no meters, no crash
         assert "كاشف الأسلوب" not in ns["sources_html"]([], {}, ns["NAMES"], "mahfouz")
+
+
+def test_probe_view_without_detector_is_empty(monkeypatch):
+    monkeypatch.setenv("GRADIO_ANALYTICS_ENABLED", "False")
+    monkeypatch.setattr(sys, "argv", ["app", "--offline"])
+    ns = runpy.run_path(str(APP), run_name="not_main")
+    ns["DETECTOR"] = None
+    probe_view = ns["probe_view"]
+    probe_view.__globals__["DETECTOR"] = None
+    assert probe_view("نص عربي") == (None, "")
