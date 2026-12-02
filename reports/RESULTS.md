@@ -5,7 +5,7 @@ Dataset: 5,552 passages · 3 authors · 36 books. Split by whole book — train 
 ## Highlights
 
 - **Best approach (chosen on validation books):** `tfidf_char / raw / lr` — val macro-F1 0.970; held-out test accuracy 0.978, macro-F1 0.977 (0.968–0.985).
-- **Representations (E1):** best `tfidf_char` (F1 0.980), weakest `fasttext_avg` (F1 0.836).
+- **Representations (E1):** best `tfidf_char` (F1 0.980), weakest `sbert:intfloat/multilingual-e5-base` (F1 0.820).
 - **Leakage (E3):** a random passage split scores macro-F1 0.986 vs 0.980 on held-out books — inflation of +0.005.
 - **Preprocessing (E2, tf-idf words):** best preset `stem` (F1 0.962); function words alone (style only, no content) reach F1 0.807.
 - **Length (E4):** macro-F1 falls from 0.980 (full passage) to 0.882 with only the first 25 words.
@@ -35,15 +35,19 @@ Dataset: 5,552 passages · 3 authors · 36 books. Split by whole book — train 
 | 19 | E6 | tfidf_char / norm / mlp | 0.942 | 0.963 | 0.956 | 0.966 | 0.960 (0.948–0.971) |
 | 20 | E5 | tfidf_char / norm / lr [C=0.1] | 0.940 | 0.965 | 0.957 | 0.973 | 0.965 (0.953–0.975) |
 | 21 | E1 | tfidf_word / tokens / lr | 0.939 | 0.961 | 0.954 | 0.962 | 0.957 (0.946–0.969) |
-| 22 | E2 | tfidf_word / no_stopwords_stem / lr | 0.926 | 0.951 | 0.942 | 0.953 | 0.947 (0.932–0.961) |
-| 23 | E2 | tfidf_word / no_stopwords / lr | 0.924 | 0.952 | 0.943 | 0.953 | 0.947 (0.933–0.958) |
-| 24 | E1 | bow / tokens / lr | 0.904 | 0.925 | 0.912 | 0.929 | 0.919 (0.902–0.935) |
-| 25 | E1 | w2v_avg / tokens / lr | 0.874 | 0.867 | 0.851 | 0.861 | 0.853 (0.834–0.877) |
-| 26 | E6 | fasttext_avg / tokens / svm | 0.848 | 0.876 | 0.859 | 0.881 | 0.867 (0.845–0.888) |
-| 27 | E1 | fasttext_avg / tokens / lr | 0.845 | 0.846 | 0.829 | 0.854 | 0.836 (0.813–0.856) |
-| 28 | E2 | tfidf_word / function_words / lr | 0.843 | 0.816 | 0.801 | 0.823 | 0.807 (0.782–0.827) |
-| 29 | E6 | fasttext_avg / tokens / mlp | 0.841 | 0.816 | 0.798 | 0.819 | 0.803 (0.781–0.825) |
-| 30 | E6 | tfidf_word / tokens / majority | 0.207 | 0.486 | 0.162 | 0.333 | 0.218 (0.210–0.227) |
+| 22 | E6 | transformer:bert-base-arabic-camelbert-msa / norm / finetune | 0.933 | 0.949 | 0.939 | 0.961 | 0.948 (0.936–0.962) |
+| 23 | E2 | tfidf_word / no_stopwords_stem / lr | 0.926 | 0.951 | 0.942 | 0.953 | 0.947 (0.932–0.961) |
+| 24 | E2 | tfidf_word / no_stopwords / lr | 0.924 | 0.952 | 0.943 | 0.953 | 0.947 (0.933–0.958) |
+| 25 | E1 | bow / tokens / lr | 0.904 | 0.925 | 0.912 | 0.929 | 0.919 (0.902–0.935) |
+| 26 | E1 | w2v_avg / tokens / lr | 0.874 | 0.867 | 0.851 | 0.861 | 0.853 (0.834–0.877) |
+| 27 | E6 | sbert:intfloat/multilingual-e5-base / norm / svm | 0.867 | 0.835 | 0.817 | 0.836 | 0.823 (0.799–0.842) |
+| 28 | E1 | sbert:intfloat/multilingual-e5-base / norm / lr | 0.865 | 0.830 | 0.814 | 0.838 | 0.820 (0.798–0.841) |
+| 29 | E6 | fasttext_avg / tokens / svm | 0.848 | 0.876 | 0.859 | 0.881 | 0.867 (0.845–0.888) |
+| 30 | E1 | fasttext_avg / tokens / lr | 0.847 | 0.848 | 0.831 | 0.856 | 0.838 (0.814–0.857) |
+| 31 | E2 | tfidf_word / function_words / lr | 0.843 | 0.816 | 0.801 | 0.823 | 0.807 (0.782–0.827) |
+| 32 | E6 | fasttext_avg / tokens / mlp | 0.841 | 0.816 | 0.798 | 0.819 | 0.803 (0.781–0.825) |
+| 33 | E6 | sbert:intfloat/multilingual-e5-base / norm / mlp | 0.834 | 0.847 | 0.832 | 0.858 | 0.840 (0.820–0.860) |
+| 34 | E6 | tfidf_word / tokens / majority | 0.207 | 0.486 | 0.162 | 0.333 | 0.218 (0.210–0.227) |
 
 ## E1 · Text representations (logistic regression)
 
@@ -53,7 +57,8 @@ Dataset: 5,552 passages · 3 authors · 36 books. Split by whole book — train 
 | tfidf_word / tokens / lr | 0.939 | 0.961 | 0.954 | 0.962 | 0.957 (0.946–0.969) |
 | tfidf_char / norm / lr | 0.957 | 0.981 | 0.977 | 0.985 | 0.980 (0.972–0.988) |
 | w2v_avg / tokens / lr | 0.874 | 0.867 | 0.851 | 0.861 | 0.853 (0.834–0.877) |
-| fasttext_avg / tokens / lr | 0.845 | 0.846 | 0.829 | 0.854 | 0.836 (0.813–0.856) |
+| fasttext_avg / tokens / lr | 0.847 | 0.848 | 0.831 | 0.856 | 0.838 (0.814–0.857) |
+| sbert:intfloat/multilingual-e5-base / norm / lr | 0.865 | 0.830 | 0.814 | 0.838 | 0.820 (0.798–0.841) |
 
 ## E2 · Preprocessing ablation
 
@@ -117,6 +122,10 @@ Dataset: 5,552 passages · 3 authors · 36 books. Split by whole book — train 
 | tfidf_word / tokens / lr | 0.939 | 0.961 | 0.954 | 0.962 | 0.957 (0.946–0.969) |
 | tfidf_word / tokens / svm | 0.942 | 0.970 | 0.964 | 0.968 | 0.966 (0.954–0.977) |
 | tfidf_word / tokens / mlp | 0.945 | 0.968 | 0.962 | 0.967 | 0.964 (0.952–0.976) |
-| fasttext_avg / tokens / lr | 0.845 | 0.846 | 0.829 | 0.854 | 0.836 (0.813–0.856) |
+| fasttext_avg / tokens / lr | 0.847 | 0.848 | 0.831 | 0.856 | 0.838 (0.814–0.857) |
 | fasttext_avg / tokens / svm | 0.848 | 0.876 | 0.859 | 0.881 | 0.867 (0.845–0.888) |
 | fasttext_avg / tokens / mlp | 0.841 | 0.816 | 0.798 | 0.819 | 0.803 (0.781–0.825) |
+| sbert:intfloat/multilingual-e5-base / norm / lr | 0.865 | 0.830 | 0.814 | 0.838 | 0.820 (0.798–0.841) |
+| sbert:intfloat/multilingual-e5-base / norm / svm | 0.867 | 0.835 | 0.817 | 0.836 | 0.823 (0.799–0.842) |
+| sbert:intfloat/multilingual-e5-base / norm / mlp | 0.834 | 0.847 | 0.832 | 0.858 | 0.840 (0.820–0.860) |
+| transformer:bert-base-arabic-camelbert-msa / norm / finetune | 0.933 | 0.949 | 0.939 | 0.961 | 0.948 (0.936–0.962) |
