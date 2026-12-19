@@ -15,8 +15,10 @@ import numpy as np  # noqa: E402
 import pandas as pd  # noqa: E402
 from sklearn.metrics import confusion_matrix  # noqa: E402
 
-AUTHORS = ["hakim", "mahfouz", "taha_hussein"]
-NAMES = {"hakim": "al-Hakim", "mahfouz": "Mahfouz", "taha_hussein": "Taha Hussein"}
+NAMES = {"hakim": "al-Hakim", "mahfouz": "Mahfouz", "taha_hussein": "Taha Hussein", "manfaluti": "al-Manfaluti",
+         "gibran": "Gibran", "aqqad": "al-Aqqad", "rafii": "al-Rafii", "mazini": "al-Mazini", "haykal": "Haykal",
+         "ahmad_amin": "Ahmad Amin"}
+AUTHORS = sorted(NAMES)
 BLUE, GREY, ORANGE = "#2a6f97", "#9aa5b1", "#d1495b"
 plt.rcParams.update({"font.size": 10, "axes.titlesize": 11, "axes.labelsize": 10, "xtick.labelsize": 9, "ytick.labelsize": 9})
 
@@ -25,6 +27,12 @@ def short(config: str) -> str:
     """Readable labels for the long pretrained-model names."""
     return (config.replace("sbert:intfloat/multilingual-e5-base", "e5-base")
             .replace("transformer:bert-base-arabic-camelbert-msa", "CAMeLBERT-msa"))
+
+
+def _floor(*values, step: float = 0.05, pad: float = 0.03) -> float:
+    """Lower axis limit just below the smallest plotted value, so the charts fit any score range."""
+    lo = min(float(np.nanmin(v)) for v in values)
+    return max(0.0, np.floor((lo - pad) / step) * step)
 
 
 def _save(fig, path: Path):
@@ -65,15 +73,18 @@ def model_comparison(res: pd.DataFrame, out: Path, best: str | None = None) -> P
 
 
 def confusion(preds: pd.DataFrame, out: Path, title: str) -> Path:
-    cm = confusion_matrix(preds["y_true"], preds["y_pred"], labels=AUTHORS)
-    fig, ax = plt.subplots(figsize=(4.6, 4))
+    labels = [a for a in AUTHORS if a in set(preds["y_true"]) | set(preds["y_pred"])]
+    n = len(labels)
+    cm = confusion_matrix(preds["y_true"], preds["y_pred"], labels=labels)
+    fig, ax = plt.subplots(figsize=(1.6 + 0.5 * n, 1.2 + 0.45 * n))
     ax.imshow(cm, cmap="Blues")
-    for i in range(3):
-        for j in range(3):
-            ax.text(j, i, cm[i, j], ha="center", va="center", color="white" if cm[i, j] > cm.max() / 2 else "black")
-    ticks = [NAMES[a] for a in AUTHORS]
-    ax.set_xticks(range(3), ticks)
-    ax.set_yticks(range(3), ticks)
+    for i in range(n):
+        for j in range(n):
+            ax.text(j, i, cm[i, j], ha="center", va="center", fontsize=8 if n > 5 else 10,
+                    color="white" if cm[i, j] > cm.max() / 2 else "black")
+    ticks = [NAMES.get(a, a) for a in labels]
+    ax.set_xticks(range(n), ticks, rotation=45 if n > 5 else 0, ha="right" if n > 5 else "center")
+    ax.set_yticks(range(n), ticks)
     ax.set_xlabel("predicted")
     ax.set_ylabel("true")
     ax.set_title(title, fontsize=10)
@@ -100,7 +111,7 @@ def e4_curves(res: pd.DataFrame, out: Path) -> Path:
             ax.annotate(f"{b:.3f}", (a, b), textcoords="offset points", xytext=(0, 7), ha="center", fontsize=8)
         ax.set_xlabel(lab)
         ax.set_ylabel("test macro-F1")
-        ax.set_ylim(0.8, 1.0)
+        ax.set_ylim(_floor(length["f1_ci_lo"], size["f1_ci_lo"]), 1.0)
     axes[0].set_title("E4a · passage length")
     axes[1].set_title("E4b · training-set size")
     return _save(fig, out)
@@ -117,7 +128,7 @@ def e5_curves(res: pd.DataFrame, out: Path) -> Path:
     for ax, x, df in ((axes[0], "C", c), (axes[1], "range", ng)):
         ax.plot(df[x].astype(str) if x == "range" else df[x], df["val_f1"], marker="o", label="validation", color=GREY)
         ax.plot(df[x].astype(str) if x == "range" else df[x], df["f1_macro"], marker="s", label="test", color=BLUE)
-        ax.set_ylim(0.92, 1.0)
+        ax.set_ylim(_floor(t["val_f1"], t["f1_macro"]), 1.0)
         ax.set_ylabel("macro-F1")
         ax.legend(fontsize=8)
     axes[0].set_xscale("log")
@@ -135,7 +146,7 @@ def e2_bars(res: pd.DataFrame, out: Path) -> Path:
     ax.bar(x - 0.2, t["val_f1"], 0.4, label="validation", color=GREY)
     ax.bar(x + 0.2, t["f1_macro"], 0.4, label="test", color=BLUE)
     ax.set_xticks(x, [c.rsplit(" / ", 1)[0] for c in t["config"]], rotation=35, ha="right", fontsize=8)
-    ax.set_ylim(0.75, 1.0)
+    ax.set_ylim(_floor(t["val_f1"], t["f1_macro"]), 1.0)
     ax.set_ylabel("macro-F1")
     ax.set_title("E2 · preprocessing presets (logistic regression)")
     ax.legend(fontsize=8)
@@ -149,7 +160,7 @@ def e1_bars(res: pd.DataFrame, out: Path) -> Path:
     ax.barh([short(r) for r in t["representation"]], t["f1_macro"], xerr=err, color=BLUE, capsize=2)
     for y, (v, hi) in enumerate(zip(t["f1_macro"], t["f1_ci_hi"], strict=True)):
         ax.text(hi + 0.006, y, f"{v:.3f}", va="center", fontsize=8)
-    ax.set_xlim(0.6, 1.05)
+    ax.set_xlim(_floor(t["f1_ci_lo"]), 1.05)
     ax.set_xlabel("test macro-F1")
     ax.set_title("E1 · text representations (logistic regression)")
     return _save(fig, out)
@@ -163,11 +174,11 @@ def e3_bars(res: pd.DataFrame, out: Path) -> Path:
     x = np.arange(len(reps))
     for k, (split, col) in enumerate((("test (held-out books)", BLUE), ("test (random passages)", ORANGE))):
         vals = [float(d[(d["rep"] == r) & (d["split"] == split)]["f1_macro"].iloc[0]) for r in reps]
-        ax.bar(x + (k - 0.5) * 0.38, vals, 0.38, label=split.strip("test ()"), color=col)
+        ax.bar(x + (k - 0.5) * 0.38, vals, 0.38, label=split.removeprefix("test (").removesuffix(")"), color=col)
         for xi, v in zip(x, vals, strict=True):
             ax.text(xi + (k - 0.5) * 0.38, v + 0.003, f"{v:.3f}", ha="center", fontsize=8)
     ax.set_xticks(x, reps)
-    ax.set_ylim(0.9, 1.0)
+    ax.set_ylim(_floor(d["f1_macro"]), 1.0)
     ax.set_ylabel("test macro-F1")
     ax.set_title("E3 · book-level vs random split")
     ax.legend(fontsize=8)
