@@ -2,7 +2,7 @@
 
 The closed-set experiments (E1-E6) only ever show the classifier passages by one of the known authors,
 so it always has a correct answer to pick. Real use is different: a user can paste a passage by someone
-else entirely. A closed-set classifier must still name one of the three authors.
+else entirely. A closed-set classifier must still name one of the known authors.
 
 The rejection rule is the simplest one that works with any model here:
 
@@ -12,8 +12,8 @@ The threshold is chosen on VALIDATION passages of the known authors only, so tha
 them (default 95%) is still accepted. It is never tuned on the unknown-author passages it is tested on.
 
 Two ways to test it:
-  * leave-one-author-out (LOAO): train on two authors, treat the third as the unknown author. Needs no
-    extra data, but the model only knows two authors, which makes the task a little easier to fool.
+  * leave-one-author-out (LOAO): hold out each author in turn as the unknown one and train on the rest.
+    Needs no extra data.
   * external unknown authors: books by other writers (`awlad-haretna dataset --unknown ...`) that the
     model has never seen. This is the realistic test.
 """
@@ -200,10 +200,10 @@ def write_report(out_dir: Path, spec: Spec, *, loao: tuple | None, ext: dict | N
         mean = rows[["auroc", "known_accepted", "unknown_rejected", "open_set_f1"]].mean()
         parts += [
             "## 1 · Leave-one-author-out (no extra data)\n",
-            "Train on two authors; the third author is the unknown writer. Only two authors are known, so this is a "
-            "lower bound on how hard the real task is.\n",
+            f"Each run holds out one author as the unknown writer and trains on the other {len(rows) - 1}. The held-out "
+            "writer shares the corpus, era and register of the known ones, so this is a hard test.\n",
             md_table(_fmt(rows.drop(columns=["threshold"]))), "",
-            f"Average over the three runs: AUROC {mean['auroc']:.3f}, known accepted {mean['known_accepted']:.3f}, "
+            f"Average over the {len(rows)} runs: AUROC {mean['auroc']:.3f}, known accepted {mean['known_accepted']:.3f}, "
             f"unknown rejected {mean['unknown_rejected']:.3f}, open-set F1 {mean['open_set_f1']:.3f}.\n",
             "### Threshold sweep (mean over runs)\n",
             md_table(_fmt(sw.drop(columns=["unknown_author", "threshold"]).groupby("keep_known_val", as_index=False).mean())), "",

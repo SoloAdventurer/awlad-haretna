@@ -1,4 +1,4 @@
 {
-  "experiment": "E2",
-  "config": "tfidf_char / raw / lr"
+  "experiment": "E6",
+  "config": "tfidf_char / norm / svm"
 }

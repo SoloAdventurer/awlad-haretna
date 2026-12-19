@@ -1,0 +1,12 @@
+{
+  "config": "tfidf_char / norm / svm",
+  "keep": 0.95,
+  "score": "max_prob",
+  "loao": {
+    "auroc": 0.8653,
+    "known_accepted": 0.9369,
+    "unknown_rejected": 0.4199,
+    "open_set_f1": 0.7938
+  },
+  "threshold": 0.1573
+}

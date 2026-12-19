@@ -34,7 +34,9 @@ def ar(text: str) -> str:
         import arabic_reshaper
         from bidi.algorithm import get_display
 
-        return get_display(arabic_reshaper.reshape(text))
+        # no ligatures: DejaVu Sans has no glyph for ﷲ, so «الله» would draw as an empty box
+        reshaper = arabic_reshaper.ArabicReshaper(configuration={"support_ligatures": False})
+        return get_display(reshaper.reshape(text))
     except Exception:  # plotting must never fail because of a cosmetic dependency
         return text
 
