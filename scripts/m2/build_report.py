@@ -379,8 +379,8 @@ doc = f"""<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Mile
 20th century. Eight model families in {len(allp)} configurations were compared in six experiments, all on the same held-out <i>books</i>.
 The configuration selected on validation, {code(BCFG)} (TF-IDF character 2–5-grams with a linear SVM), reaches validation macro-F1
 <b>{f3(bv.f1_macro)}</b> and test accuracy <b>{f3(bt.accuracy)}</b>, macro-F1 <b>{ci(bt)}</b>. This compares with {summary_bert}{f3(e5best)} for
-multilingual-e5 embeddings and {f3(maj.f1_macro)} for the majority baseline. The novelists and Gibran are recognised almost perfectly; the
-essayists are not. {top4_share:.0%} of the {n_err} test errors come from four test books whose genre or topic matches <i>another</i> author's
+multilingual-e5 embeddings and {f3(maj.f1_macro)} for the majority baseline. {names(easy)} are recognised almost perfectly (test F1 ≥ {f3(f1a[easy[-1]])}); the
+essayists {names(hard)} are hardest ({f3(f1a[hard[0]])}–{f3(f1a[hard[-1]])}). {top4_share:.0%} of the {n_err} test errors come from four test books whose genre or topic matches <i>another</i> author's
 training books better than their own author's.</div>
 
 <h2>1 · Task, data and protocol</h2>
@@ -435,7 +435,7 @@ would mean selecting on the test set, and the intervals overlap. We keep the val
 lose 25–35 points whatever classifier sits on top.</li>
 <li><b>Pretrained semantic models are not style models.</b> Frozen e5 is the weakest representation: it encodes what a passage is about, not how it is written.</li>
 {why_bert}
-<li><b>Authors who write fiction are easy, essayists are hard.</b> {names(easy)} reach test F1 of {f3(f1a[easy[-1]])} or more; {names(hard)} are the
+<li><b>Distinctive voices are easy, essayists are hard.</b> {names(easy)} reach test F1 of {f3(f1a[easy[-1]])} or more; {names(hard)} are the
 lowest ({f3(f1a[hard[0]])}–{f3(f1a[hard[-1]])}). The essayists share topics (Islam, reform, literature, society) and a didactic register.</li>
 </ul>
 <h3>From three to ten authors</h3>
