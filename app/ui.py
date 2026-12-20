@@ -12,7 +12,11 @@ import gradio as gr
 from awlad_haretna.persona import AR_NUM
 
 # one colour per author, used in meters and the detective timeline
-AUTHOR_COLORS = {"hakim": "#b07d2b", "mahfouz": "#1f6f66", "taha_hussein": "#a3483a"}
+AUTHOR_COLORS = {
+    "hakim": "#b07d2b", "mahfouz": "#1f6f66", "taha_hussein": "#a3483a", "manfaluti": "#7b4b94",
+    "gibran": "#3a6ea5", "aqqad": "#4d5a66", "rafii": "#6b8e23", "mazini": "#d0782f", "haykal": "#b5507a",
+    "ahmad_amin": "#5b4636",
+}
 
 _TEAL = gr.themes.Color(
     c50="#eef6f5", c100="#d5e9e6", c200="#acd3cd", c300="#7fb8b0", c400="#4f9a90", c500="#2f7d73",

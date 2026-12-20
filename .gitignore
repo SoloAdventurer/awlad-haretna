@@ -27,3 +27,6 @@ reports/results/*predictions*.csv
 
 # Generated persona answers (may quote copyrighted passages)
 runs/
+
+# Colab upload bundle (rebuild from src/)
+src.zip

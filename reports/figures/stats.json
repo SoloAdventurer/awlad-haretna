@@ -1,15 +1,45 @@
 {
-  "n_passages": 5552,
-  "n_authors": 3,
-  "n_books": 36,
-  "n_words": 795765,
-  "words_per_passage_mean": 143.3,
+  "n_passages": 15570,
+  "n_authors": 10,
+  "n_books": 90,
+  "n_words": 2219014,
+  "words_per_passage_mean": 142.5,
   "per_split": {
-    "train": 3033,
-    "val": 1331,
-    "test": 1188
+    "train": 8973,
+    "val": 3388,
+    "test": 3209
   },
   "by_author": {
+    "ahmad_amin": {
+      "passages": 1787,
+      "books": 9,
+      "words": 254135,
+      "per_split": {
+        "train": 987,
+        "test": 400,
+        "val": 400
+      }
+    },
+    "aqqad": {
+      "passages": 1200,
+      "books": 6,
+      "words": 170678,
+      "per_split": {
+        "train": 800,
+        "test": 200,
+        "val": 200
+      }
+    },
+    "gibran": {
+      "passages": 618,
+      "books": 5,
+      "words": 86016,
+      "per_split": {
+        "train": 399,
+        "test": 136,
+        "val": 83
+      }
+    },
     "hakim": {
       "passages": 1628,
       "books": 13,
@@ -20,6 +50,16 @@
         "test": 300
       }
     },
+    "haykal": {
+      "passages": 1800,
+      "books": 9,
+      "words": 256950,
+      "per_split": {
+        "train": 1000,
+        "test": 400,
+        "val": 400
+      }
+    },
     "mahfouz": {
       "passages": 1464,
       "books": 10,
@@ -28,6 +68,36 @@
         "train": 853,
         "test": 311,
         "val": 300
+      }
+    },
+    "manfaluti": {
+      "passages": 1138,
+      "books": 6,
+      "words": 161679,
+      "per_split": {
+        "train": 738,
+        "test": 200,
+        "val": 200
+      }
+    },
+    "mazini": {
+      "passages": 1579,
+      "books": 9,
+      "words": 224733,
+      "per_split": {
+        "train": 852,
+        "val": 400,
+        "test": 327
+      }
+    },
+    "rafii": {
+      "passages": 1896,
+      "books": 10,
+      "words": 269058,
+      "per_split": {
+        "train": 1164,
+        "val": 374,
+        "test": 358
       }
     },
     "taha_hussein": {
@@ -41,14 +111,45 @@
       }
     }
   },
-  "vocabulary_size": 95916,
-  "tokens": 762765,
+  "vocabulary_size": 190201,
+  "tokens": 2169293,
   "lexical_richness": {
+    "ahmad_amin": 0.7103027888446215,
+    "aqqad": 0.6919940652818991,
+    "gibran": 0.7564941176470588,
     "hakim": 0.6437889688249402,
+    "haykal": 0.6963254901960784,
     "mahfouz": 0.7503746958637469,
+    "manfaluti": 0.7211987577639751,
+    "mazini": 0.7063792325056433,
+    "rafii": 0.6886895238095239,
     "taha_hussein": 0.6590977011494252
   },
   "quality": [
+    {
+      "author": "ahmad_amin",
+      "diacritic_density": 0.0199,
+      "punct_per_100w": 13.5467,
+      "dialogue_marks_per_100w": 1.3556,
+      "short_passages_pct": 1.343,
+      "duplicate_texts": 0
+    },
+    {
+      "author": "aqqad",
+      "diacritic_density": 0.0193,
+      "punct_per_100w": 10.0435,
+      "dialogue_marks_per_100w": 1.8555,
+      "short_passages_pct": 1.3333,
+      "duplicate_texts": 0
+    },
+    {
+      "author": "gibran",
+      "diacritic_density": 0.0251,
+      "punct_per_100w": 12.6674,
+      "dialogue_marks_per_100w": 1.2335,
+      "short_passages_pct": 2.9126,
+      "duplicate_texts": 0
+    },
     {
       "author": "hakim",
       "diacritic_density": 0.032,
@@ -58,11 +159,43 @@
       "duplicate_texts": 0
     },
     {
+      "author": "haykal",
+      "diacritic_density": 0.0127,
+      "punct_per_100w": 10.1915,
+      "dialogue_marks_per_100w": 0.4378,
+      "short_passages_pct": 0.5,
+      "duplicate_texts": 0
+    },
+    {
       "author": "mahfouz",
       "diacritic_density": 0.0639,
       "punct_per_100w": 18.4511,
       "dialogue_marks_per_100w": 2.5377,
       "short_passages_pct": 0.8197,
+      "duplicate_texts": 0
+    },
+    {
+      "author": "manfaluti",
+      "diacritic_density": 0.0349,
+      "punct_per_100w": 13.94,
+      "dialogue_marks_per_100w": 1.6001,
+      "short_passages_pct": 1.0545,
+      "duplicate_texts": 0
+    },
+    {
+      "author": "mazini",
+      "diacritic_density": 0.0182,
+      "punct_per_100w": 13.7007,
+      "dialogue_marks_per_100w": 2.4331,
+      "short_passages_pct": 0.6333,
+      "duplicate_texts": 0
+    },
+    {
+      "author": "rafii",
+      "diacritic_density": 0.0386,
+      "punct_per_100w": 13.422,
+      "dialogue_marks_per_100w": 1.0251,
+      "short_passages_pct": 1.1603,
       "duplicate_texts": 0
     },
     {

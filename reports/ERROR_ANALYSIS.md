@@ -1,38 +1,53 @@
 # Error analysis
 
-Test passages: 1,188 · errors: 26 (2.2%) · cases analysed below: 26
+Test passages: 3,209 · errors: 370 (11.5%) · cases analysed below: 370
 
 
 ## Automatic categories
 
 | category | count | share |
 |---|---|---|
-| ambiguous (authors nearly tied) | 12 | 46% |
-| dialogue-heavy | 8 | 31% |
-| other | 5 | 19% |
-| confident error (topic/genre confound?) | 1 | 4% |
+| ambiguous (authors nearly tied) | 230 | 62% |
+| dialogue-heavy | 124 | 34% |
+| other | 8 | 2% |
+| short passage | 8 | 2% |
 
 ## Most frequent confusions (true → predicted)
 
 | true author | predicted | count |
 |---|---|---|
-| taha_hussein | mahfouz | 11 |
-| taha_hussein | hakim | 7 |
-| mahfouz | hakim | 5 |
-| mahfouz | taha_hussein | 3 |
+| ahmad_amin | rafii | 49 |
+| ahmad_amin | haykal | 29 |
+| aqqad | rafii | 26 |
+| manfaluti | ahmad_amin | 23 |
+| haykal | manfaluti | 20 |
+| taha_hussein | rafii | 14 |
+| ahmad_amin | aqqad | 13 |
+| taha_hussein | mazini | 13 |
 
 ## Error rate per test book
 
 | author | book | passages | error rate |
 |---|---|---|---|
+| ahmad_amin | فجر الإسلام | 200 | 38% |
+| ahmad_amin | فيض الخاطر (الجزء الرابع) | 200 | 16% |
+| aqqad | المرأة في القرآن | 200 | 26% |
+| gibran | الأرواح المتمردة | 136 | 1% |
 | hakim | الحب العذري | 39 | 0% |
 | hakim | الحمير | 130 | 0% |
 | hakim | الصفقة | 131 | 0% |
-| mahfouz | التنظيم السري | 178 | 2% |
-| mahfouz | قلب الليل | 133 | 3% |
-| taha_hussein | أوديب وثيسيوس | 200 | 5% |
-| taha_hussein | بين بين | 177 | 1% |
-| taha_hussein | تجديد ذكرى أبي العلاء | 200 | 4% |
+| haykal | زينب | 200 | 20% |
+| haykal | ولدي | 200 | 4% |
+| mahfouz | التنظيم السري | 178 | 0% |
+| mahfouz | قلب الليل | 133 | 2% |
+| manfaluti | النظرات | 200 | 24% |
+| mazini | إبراهيم الكاتب | 144 | 6% |
+| mazini | ثلاثة رجال وامرأة | 183 | 16% |
+| rafii | حديث القمر | 158 | 3% |
+| rafii | كتاب المساكين | 200 | 4% |
+| taha_hussein | أوديب وثيسيوس | 200 | 8% |
+| taha_hussein | بين بين | 177 | 7% |
+| taha_hussein | تجديد ذكرى أبي العلاء | 200 | 16% |
 
 ## Examples (most confident errors first)
 
@@ -40,31 +55,31 @@ Excerpts are cut to 100 characters; the full text is in `error_analysis.csv` (gi
 
 | id | true → pred | conf. | words | auto category | excerpt |
 |---|---|---|---|---|---|
-| mahfouz-010f67ec5d-00103 | mahfouz → taha_hussein | 0.76 | 144 | confident error (topic/genre confound?) | بفترة انتقال تتواجد فيها الغرائز والعقل معًا، فما يقول به العقل تعارضه الغرائز، وما يزال النصر مقررً |
-| taha_hussein-13741b2392-00054 | taha_hussein → mahfouz | 0.67 | 141 | other | وأعانته بالأدلة والبراهين، فأصبح وإنَّه لذو وجهين مختلفين، يدافع بأحدهما عن الإسلام وأصوله أمام الدي |
-| mahfouz-ee7614af66-00115 | mahfouz → hakim | 0.66 | 143 | dialogue-heavy | – لا أثر لهذا الخبر في الجرائد! فحدجني بنظرة ساخرة ولم ينبِسْ. وتخيلت الأرض سائلة بحشود من الفئران ل |
-| taha_hussein-f71a71e753-00086 | taha_hussein → hakim | 0.65 | 147 | other | الفجر وهو يلقي أشعته على البرناس ٤ حين كنت أسعى في الندى نحو الإله ألتمس جوابه. كنتُ لا أملك شيئًا إ |
-| mahfouz-010f67ec5d-00010 | mahfouz → hakim | 0.61 | 150 | dialogue-heavy | وعندما أحلِّله لا أجده شيئًا، وهذا ما يؤكد طبيعته الأسطورية، حسبك أن تعرف أن قطبَيه الأساسيين — أبي  |
-| mahfouz-010f67ec5d-00065 | mahfouz → hakim | 0.60 | 148 | dialogue-heavy | – ولكن ما الجمال؟ .. المسألة نداء يصيب مفتاحًا كهربائيًّا. – ألم ترغب أيضًا في حرمان جدك من وريثه ال |
-| mahfouz-ee7614af66-00022 | mahfouz → taha_hussein | 0.59 | 148 | other | مطالَبون إلى ذلك بحب الجميع بلا تفرقة؛ وفاءً بحق المنبع الذي منه نهلتم، ولو لم يبادلوا حبكم بحبٍّ مث |
-| taha_hussein-f71a71e753-00095 | taha_hussein → hakim | 0.58 | 141 | other | خيانةً من الآلهة ملؤها الجبن! إنها لخيانة لا تُطَاق ... ألا أَزَالُ إلى الآن خاضعًا لها؟ هل تنبَّأ ا |
-| mahfouz-ee7614af66-00151 | mahfouz → hakim | 0.58 | 146 | dialogue-heavy | فارتفع صوته وهو يقول: أنتِ امرأة عنيدة بلا قلب. فهتفت: أنت أناني لا يهمك إلا مزاجك. – لي عليكِ حق ال |
-| taha_hussein-13741b2392-00053 | taha_hussein → mahfouz | 0.56 | 148 | other | سلطان الدِّين؛ فدفعها إلى ما أحبَّه وصرفها عمَّا كره، ونقَّى طبيعتها من كلِّ غيٍّ، وصفَّى مزاجها من  |
-| taha_hussein-13741b2392-00194 | taha_hussein → mahfouz | 0.53 | 137 | ambiguous (authors nearly tied) | عامةً، فقال: وإنْ لحق الإسلام خطبٌ يغضه فما وجدت مثلًا له نفس واجد وقد مدح النبي صلى الله عليه وسلم  |
-| taha_hussein-f71a71e753-00136 | taha_hussein → mahfouz | 0.52 | 136 | ambiguous (authors nearly tied) | لننتفع مُسرعين بهذه اللحظة القصيرة التي يخلو فيها كلانا إلى صاحبه! لست كما تظنُّ، ولستُ أُريد شخْصَك |
-| taha_hussein-f71a71e753-00059 | taha_hussein → hakim | 0.52 | 145 | ambiguous (authors nearly tied) | كريون : أقل مما تحبك من غير شك. أوديب : قل لي أيضًا: ... ألم يولد لهما الولد؟ كريون : هذه قصة أخرى.  |
-| taha_hussein-f71a71e753-00129 | taha_hussein → mahfouz | 0.52 | 149 | ambiguous (authors nearly tied) | ولما قدَّمت أريان الجائزة لآخر الفائزين، نَهَضَ مينوس مُؤذنًا بانتهاء الحفل، ودَعَاني وحيدًا للقائه، |
-| taha_hussein-f71a71e753-00072 | taha_hussein → hakim | 0.51 | 144 | ambiguous (authors nearly tied) | أنتيجون : بكل قلبي وبكل عقلي؛ ولولا أَنِّي أَتَحَدَّثُ إليك لقلتُ بكل نفسي، ولكنك لا تؤمن بالنفس أيض |
-| taha_hussein-f71a71e753-00085 | taha_hussein → hakim | 0.50 | 145 | ambiguous (authors nearly tied) | أوديب : تعلمت فجأةً كيف أتخذ من هذا الجهل قوة. تيرسياس : قد كنت أظن أنَّك طُلَعة شديد الرغبة دائمًا  |
-| taha_hussein-ec475f5d6c-00108 | taha_hussein → hakim | 0.49 | 146 | ambiguous (authors nearly tied) | لست أدري أين قَرَأْتُ — بل لعلي أعلم أني قَرَأْتُ في فصلٍ طويل أراد به صاحبه تعريف مصر إلى أعضاء الم |
-| taha_hussein-13741b2392-00080 | taha_hussein → mahfouz | 0.49 | 142 | dialogue-heavy | زرقاء اليمامة، فقالوا: ما تقولين يا زرقاء؟! قالت: سف وإهان وتمرٌ وألبانٌ خيرٌ من الهوان. قالوا: فما  |
-| taha_hussein-f71a71e753-00124 | taha_hussein → mahfouz | 0.48 | 139 | ambiguous (authors nearly tied) | وقد أُقِيمَ هذا الحفل في مَلعب عظيم في شكل نصف دائرة ينفرج مما يلي البحر، وقد شهده جُمْهُورٌ ضَخْمٌ  |
-| taha_hussein-f71a71e753-00125 | taha_hussein → mahfouz | 0.48 | 150 | ambiguous (authors nearly tied) | فبدت خصورهم غاية في الضآلة والنحول كأنها المرامل. وكانَ الرِّجال سُمْرًا قد اتخذوا في أَيْدِيهم وسَو |
-| taha_hussein-13741b2392-00192 | taha_hussein → mahfouz | 0.47 | 147 | ambiguous (authors nearly tied) | وقيل يجيء دينٌ بعد هذا فأودى النَّاس بين غدٍ وأمس إذا قلت المحال رفعت صوتي وإنْ قلت اليقين أطلت همسي |
-| mahfouz-ee7614af66-00164 | mahfouz → taha_hussein | 0.47 | 142 | ambiguous (authors nearly tied) | عزيزة جدًّا؛ ذكرى ذلك الرجل الذي صاحَبه يومًا مثل ظله. شد ما يستحق الرثاء بحكايته الغريبة! وخليق به  |
-| taha_hussein-13741b2392-00046 | taha_hussein → mahfouz | 0.47 | 140 | dialogue-heavy | دمشق إلى سنان. وفي ذلك يقول أبو العلاء: أرى حلبًا حازها صالحٌ وجال سنانٌ على جِلِّقا وحسان في سَلَفَ |
-| taha_hussein-f71a71e753-00140 | taha_hussein → mahfouz | 0.46 | 140 | dialogue-heavy | أي حديقة! ولأي قصر! يا لها جنة مشوقة قد تعلقت بانتظار شيء لا أدري ما هو ... تحت ضوء القمر. كان ذلك ف |
-| mahfouz-010f67ec5d-00099 | mahfouz → hakim | 0.42 | 139 | ambiguous (authors nearly tied) | وتنحنح ثم قال: لقد عشقتُ العقل وقدَّستُه فأحببتُ تبعًا لذلك الحقيقة، العقل هو ما يعمل بالمنطق والملا |
+| ahmad_amin-6c8cdc3bdc-00199 | ahmad_amin → rafii | 0.43 | 202 | other | الحنفية وسعيد بن المسيب وغيرهم، ومن الطبقة الثالثة الحسن بن الحسن وعبد الله بن الحسن وأبا هاشم عبد ا |
+| aqqad-2e4b209814-00174 | aqqad → rafii | 0.43 | 150 | dialogue-heavy | قال ابن عباس: ١ « فَعِظُوهُنَّ بالعلم والقرآن وَاهْجُرُوهُنَّ فِي الْمَضَاجِعِ حولوا عنهنَّ وجوهكم ف |
+| ahmad_amin-66332f9f4a-00198 | ahmad_amin → rafii | 0.40 | 149 | other | ١٠ تاريخ الطبري جزء ٣ ص ٢٢٩٨. ١١ الأغاني ١٠: ٩. ١٢ الأغاني ١٠ ص ٢٩. ١٣ الأغاني ١: ٨٤. ١٤ ما يعول علي |
+| ahmad_amin-6c8cdc3bdc-00089 | ahmad_amin → rafii | 0.39 | 193 | other | وربما كان أدق من ذلك أن تقول إنهما «تفاعَلا». هذا مختصر النواحي التي كان لها أثر للفرس في حياة العرب |
+| ahmad_amin-6c8cdc3bdc-00063 | ahmad_amin → rafii | 0.39 | 201 | other | وتُدفع نقدًا أو متاعًا كثياب ونحوه، وقد كانت الجزية المعتادة دينارًا عن كل شخص في السنة أو ١٣ درهمًا |
+| ahmad_amin-6c8cdc3bdc-00114 | ahmad_amin → rafii | 0.38 | 149 | other | ٥ البلاذري ص ٤٧٣. ٦ ويفسر الطبري الحكمة بالإضافة في القول والفعل. ٧ أي المال. ٨ أخرجه البخاري ومسلم. |
+| aqqad-2e4b209814-00176 | aqqad → rafii | 0.34 | 139 | dialogue-heavy | والهجران، وقيل: معناه أكرهوهن على الجماع واربطوهن، من هجر البعير إذا شده بالهجار، وهذا من تفسير الثق |
+| aqqad-2e4b209814-00175 | aqqad → rafii | 0.34 | 143 | dialogue-heavy | هذى، ومدد الكلمة، وما زالت تلك هجيراه وأهجيراه. والثالث: هجر البعير، إذا ربطه صاحبه بالهجار، وهو حبل |
+| mazini-11e13c208d-00028 | mazini → hakim | 0.30 | 145 | ambiguous (authors nearly tied) | أرجو أن تغتفري لي ما أنا قائل. إن وجودك معي الآن على الأقل لا يكاد يجديني. وأنت في الخارج أنفع لى من |
+| ahmad_amin-6c8cdc3bdc-00153 | ahmad_amin → haykal | 0.30 | 142 | ambiguous (authors nearly tied) | وقد وجدت نزعة من العصر الأول لتنظيم هذا الرأي من طريق الاستشارة، فقد أخرج البَغَويُّ عن ميمون بن مَه |
+| aqqad-2e4b209814-00177 | aqqad → rafii | 0.30 | 142 | dialogue-heavy | يمكن بُعدها إلا بترك مضاجعتها. وقال معناه إبراهيم النخعي والشعبي وقتادة والحسن البصري، رواه ابن وهب  |
+| aqqad-2e4b209814-00181 | aqqad → rafii | 0.30 | 149 | dialogue-heavy | بقول أو فعل. وهذا نهي عن ظلمهن بعد تقرير الفضل عليهن، والتمكن من ذلهن، وقيل: المعنى: لا تكلفوهن الحب |
+| manfaluti-72b2551193-00003 | manfaluti → rafii | 0.29 | 149 | other | بشيءٍ هو أشبه الأشياء بما يترجمه بعض المترجمين من اللغات الأعجمية ترجمةً حرفية، فإن نَعيْتَ عليه غرا |
+| ahmad_amin-6c8cdc3bdc-00115 | ahmad_amin → rafii | 0.29 | 195 | other | ٢٧ الجند: بليدة باليمن. ٢٨ رجعنا في نسب هؤلاء ومحل إقامتهم إلى ابن خلكان وأعلام الموقعين وطبقات ابن  |
+| taha_hussein-f71a71e753-00167 | taha_hussein → mazini | 0.29 | 143 | other | شيءٍ من البُغْض. ولم أكن أَسْتَطِيع أن أُبغضه، بل لبثتُ وقتًا أمعن النظر إليه، ولكنه فتح إحدى عينيه  |
+| ahmad_amin-6c8cdc3bdc-00163 | ahmad_amin → haykal | 0.28 | 130 | ambiguous (authors nearly tied) | الجزء السابع كانت الخلافة أول مسألة اشتد فيها الخلاف بين المسلمين، وتشعبت فيها آراؤهم، وتكوَّن حولها |
+| ahmad_amin-66332f9f4a-00199 | ahmad_amin → rafii | 0.28 | 157 | ambiguous (authors nearly tied) | ٧٤ التعليك أن يشد يديه على ماله من بخله، فلا يقري منه ضيفًا ولا يعطي منه سائلًا، والهجمة مئة من الإب |
+| aqqad-2e4b209814-00185 | aqqad → rafii | 0.27 | 147 | ambiguous (authors nearly tied) | بن مهدي عن أبي عوانة عن داود الأودي. وقوله تعالى: فَإِنْ أَطَعْنَكُمْ فَلَا تَبْغُوا عَلَيْهِنَّ سَب |
+| rafii-a5bf007b52-00123 | rafii → taha_hussein | 0.27 | 142 | ambiguous (authors nearly tied) | ترى هذه المرأة أن كل حَسَن في أعمالها لا يكون إلا أحسنَ شيء، لأنها حسناء، ولكنها لا تُقِرُّ أبدًا أن |
+| ahmad_amin-6c8cdc3bdc-00190 | ahmad_amin → rafii | 0.27 | 139 | ambiguous (authors nearly tied) | للحارث بن سُرَيح، وقد خرج الحارث هذا على بني أمية في خراسان، واتبعه كثير من أهلها، وكان يدعو إلى الع |
+| aqqad-2e4b209814-00187 | aqqad → rafii | 0.27 | 138 | dialogue-heavy | واحدة منا ضربها بعود المشجب حتى يكسره عليها. ولا يخفى أن تحمل أذى النساء والصبر عليهن أفضل من ضربهن  |
+| ahmad_amin-6c8cdc3bdc-00162 | ahmad_amin → rafii | 0.27 | 141 | ambiguous (authors nearly tied) | ١١ من أقدم من عمل ذلك البخاري في صحيحه، ومن خير ما ألف المحدثون كتاب نيل الأوطار للشوكاني، فقد ضمنه  |
+| ahmad_amin-6c8cdc3bdc-00044 | ahmad_amin → rafii | 0.27 | 143 | ambiguous (authors nearly tied) | إجماعهم على أنه ليس بعربي، وما كان من شبه بين أمثال سليمان والأمثال العربية، وما أشرنا إليه من وجوه  |
+| taha_hussein-f71a71e753-00186 | taha_hussein → mazini | 0.27 | 145 | ambiguous (authors nearly tied) | عليهم. هذا هو المجد الذي كسبته لنفسي والذي يربى على كل ما شيدت قديمًا من مأثرة، وهو مجد لم يبلغه هير |
+| ahmad_amin-6c8cdc3bdc-00109 | ahmad_amin → haykal | 0.27 | 148 | ambiguous (authors nearly tied) | في مكة وهجرته، وحياته في المدينة وغزواته، وأعمال لأبي بكر، وفتوحات عمر ونحو ذلك، وكلها حوادث تاريخية |
 
 ## Manual review
 

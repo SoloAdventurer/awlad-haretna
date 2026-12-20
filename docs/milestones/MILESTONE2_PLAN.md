@@ -112,14 +112,14 @@ unzip epub.zip      → data/epub/hakim/*.epub, data/epub/mahfouz/*.epub, data/e
 Then rebuild the pipeline and check it:
 
 ```bash
-awlad-haretna import-epub --author hakim
-awlad-haretna import-epub --author mahfouz
-awlad-haretna import-epub --author taha_hussein
-awlad-haretna dataset --authors mahfouz,taha_hussein,hakim
+for a in hakim mahfouz taha_hussein manfaluti gibran aqqad rafii mazini haykal ahmad_amin; do
+  awlad-haretna import-epub --author $a
+done
+awlad-haretna dataset --authors hakim,mahfouz,taha_hussein,manfaluti,gibran,aqqad,rafii,mazini,haykal,ahmad_amin --max-per-book 200
 
 # verify (Windows PowerShell: Get-FileHash data\processed\dataset.csv)
 sha256sum data/processed/dataset.csv
-# expected: c97fee94e08da3541d87bb5dd7d04c3adcc3906a0703ac914a06d3af0ed7c122
+# expected: fe8070c1f6171ce51f2cc897a3261089300bec68be548607ae98aabf94440a44
 ```
 
 If the hash differs, copy the Drive `dataset.csv` over `data/processed/dataset.csv` and tell Mohamed.
