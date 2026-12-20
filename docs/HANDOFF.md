@@ -155,6 +155,7 @@ Train, validation and test are split by **whole book** (8,973 / 3,388 / 3,209 pa
 | Finding | Number |
 |---|---|
 | Best model (chosen on validation): `tfidf_char / norm / svm` | test macro-F1 **0.883** (95% CI 0.873–0.895) |
+| Fine-tuned CAMeLBERT-MSA (Colab T4, 3 epochs, ~25 min) | test macro-F1 0.774 (0.761–0.789); weakest on al-Mazini 0.515 and al-Manfaluti 0.630 |
 | Weakest representation: multilingual-e5 sentence embeddings | F1 0.532 |
 | Function words only (pure style, no content) | F1 0.535 |
 | Leakage check: random split vs held-out books | 0.958 vs 0.857 (+0.101 inflation) |
@@ -223,7 +224,8 @@ Key takeaways:
 
 1. **Fix the retrieval threshold.** Score relative to each author's score distribution, or add a
    cross-encoder reranker, then re-check with off-topic questions.
-2. **Re-run the transformer fine-tune (Colab) and style fidelity for 10 authors.** Both are still 3-author results.
+2. **Re-run style fidelity for 10 authors.** It is still the 3-author result. (The CAMeLBERT fine-tune has been re-run for 10 authors.)
+   An n-gram + CAMeLBERT ensemble is worth trying: at least one of the two is right on 93% of test passages.
 3. **Run more style-fidelity samples.** 20 per cell gives wide confidence intervals.
 4. **Game polish.** Weight points by author difficulty, add a per-session leaderboard, add voice
    (Groq lists an Arabic TTS model and Whisper for speech-to-text). Use a generic voice, not a clone of

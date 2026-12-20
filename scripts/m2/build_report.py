@@ -308,8 +308,8 @@ bert_cmp = (f"<p>{side(fig('m2_confusion_best.png', 'Selected model.'), fig('m2_
             if HAS_TR else fig("m2_confusion_best.png", f"Confusion matrix of the selected model ({esc(short(BCFG))}).", 78))
 why_bert = (f"<li><b>Fine-tuning helps, but not enough.</b> CAMeLBERT ({f3(trt.f1_macro)}) is far above frozen e5 ({f3(e5best)}) and "
             f"{tr_vs} the n-gram model. With ~{nsp['train'] / 1000:.0f}k passages and 320-token inputs it learns less about character-level habits.</li>"
-            f"<li><b>Complementary errors.</b> The two models agree on {agree:.1%} of test passages but share only {both} of their errors "
-            f"(BERT {len(t_err)}, n-gram {n_err}). At least one of them is right on {either:.1%} of passages, which motivates an ensemble for Milestone 3.</li>"
+            f"<li><b>Complementary errors.</b> The two models agree on {agree:.1%} of test passages and both are wrong on {both} "
+            f"(BERT makes {len(t_err)} errors, the n-gram model {n_err}). At least one of them is right on {either:.1%} of passages, which motivates an ensemble for Milestone 3.</li>"
             if HAS_TR else f"<li><b>CAMeLBERT</b> comparison: {PENDING}.</li>")
 
 css = """
