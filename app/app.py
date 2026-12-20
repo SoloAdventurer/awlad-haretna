@@ -18,7 +18,7 @@ from game_tab import (
     GAME_CSS,  # noqa: E402
     build_game_tab,  # noqa: E402
 )
-from ui import CSS, HEAD, THEME, hero_html, persona_card, sources_html  # noqa: E402
+from ui import CSS, HEAD, THEME, floating_head, hero_html, persona_card, sources_html  # noqa: E402
 
 OFFLINE = "--offline" in sys.argv
 PERSONAS = list_personas(path_for("personas"))
@@ -114,4 +114,4 @@ with gr.Blocks(title="أولاد حارتنا · Awlad Haretna") as demo:
         build_game_tab(PERSONAS, DETECTOR, OFFLINE)
 
 if __name__ == "__main__":
-    demo.launch(theme=THEME, css=CSS + GAME_CSS, head=HEAD)  # Gradio >= 6: theme/css/head are launch() arguments
+    demo.launch(theme=THEME, css=CSS + GAME_CSS, head=HEAD + floating_head(NAMES))  # Gradio >= 6: theme/css/head are launch() arguments

@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import base64
 import io
+import json
 from functools import lru_cache
 from html import escape
 from pathlib import Path
@@ -23,7 +24,7 @@ AUTHOR_COLORS = {
     "ahmad_amin": "#8a735a",
 }
 
-# optional writer portraits, git-ignored: app/assets/portraits/<author_id>.jpg|.jpeg|.png|.webp
+# writer portraits: app/assets/portraits/<author_id>.jpg|.jpeg|.png|.webp
 PORTRAITS = Path(__file__).parent / "assets" / "portraits"
 _MIME = {"jpg": "jpeg", "jpeg": "jpeg", "png": "png", "webp": "webp"}
 
@@ -51,6 +52,63 @@ def portrait_url(pid: str, blur: float = 0.0, size: tuple[int, int] = (240, 288)
     buf = io.BytesIO()
     im.save(buf, "JPEG", quality=80)
     return "data:image/jpeg;base64," + base64.b64encode(buf.getvalue()).decode()
+
+
+@lru_cache(maxsize=32)
+def portrait_thumb(pid: str, size: int = 200) -> str | None:
+    """Small square sepia portrait (data URL) for decoration, toned like the presentation slides."""
+    f = portrait_file(pid)
+    if f is None:
+        return None
+    from PIL import Image, ImageOps
+
+    im = ImageOps.fit(Image.open(f).convert("L"), (size, size), centering=(0.5, 0.3))
+    im = ImageOps.colorize(ImageOps.autocontrast(im, cutoff=1), black="#3b2f26", white="#f8f1e4", mid="#a08a72")
+    buf = io.BytesIO()
+    im.save(buf, "JPEG", quality=82)
+    return "data:image/jpeg;base64," + base64.b64encode(buf.getvalue()).decode()
+
+
+# where the floating portraits drift: (left %, top %, size px, seconds per drift) — mostly in the side margins
+_FLOAT_SPOTS = [(3, 14, 130, 19), (88, 9, 110, 23), (6, 52, 96, 21), (91, 44, 140, 17), (2, 84, 116, 25),
+                (86, 78, 100, 20), (16, 30, 72, 27), (78, 26, 78, 22), (13, 70, 84, 24), (75, 62, 70, 26)]
+
+
+def floating_head(names: dict[str, str]) -> str:
+    """Writers' portraits (or their initials) floating behind the page. Injected via <head>, so the layer
+    sits directly on <body> behind the app. Decorative only: hidden from screen readers and from clicks."""
+    items = []
+    for i, (pid, name) in enumerate(names.items()):
+        left, top, size, secs = _FLOAT_SPOTS[i % len(_FLOAT_SPOTS)]
+        pos = f"left:{left}%;top:{top}%;width:{size}px;height:{size}px;animation-duration:{secs}s;animation-delay:-{i * 3}s"
+        if url := portrait_thumb(pid):
+            items.append(f'<i style="{pos};background-image:url({url})"></i>')
+        else:
+            color = AUTHOR_COLORS.get(pid, "#e2d4bc")
+            items.append(f'<i class="ini" style="{pos};background:{color};font-size:{size // 2}px">{escape(name[:1])}</i>')
+    layer = f'<div class="floaters" aria-hidden="true">{"".join(items)}</div>'
+    return f"""
+<style>
+body {{ background: var(--paper, #f6efe2); }}
+gradio-app, .gradio-container {{ position: relative; z-index: 1; }}
+.floaters {{ position: fixed; inset: 0; z-index: 0; pointer-events: none; overflow: hidden; }}
+.floaters i {{ position: absolute; border-radius: 50%; background-size: cover; background-position: center;
+              opacity: .22; border: 5px solid #fbf7ef; box-shadow: 0 8px 24px rgba(62,51,40,.08);
+              animation: drift ease-in-out infinite alternate; display: grid; place-items: center;
+              font-family: Amiri, serif; font-style: normal; color: #3e3328; }}
+.floaters i.ini {{ opacity: .28; }}
+.dark .floaters i {{ opacity: .12; border-color: #25201b; }}
+@keyframes drift {{ 0% {{ transform: translate(0, 0) rotate(-3deg); }} 50% {{ transform: translate(14px, -22px) rotate(2deg); }}
+                    100% {{ transform: translate(-10px, 16px) rotate(-1deg); }} }}
+@media (prefers-reduced-motion: reduce) {{ .floaters i {{ animation: none; }} }}
+@media (max-width: 720px) {{ .floaters i {{ opacity: .12; }} }}
+</style>
+<script>
+(() => {{  // Gradio may inject this after the page has loaded, so run now if we are late
+  const add = () => document.querySelector(".floaters") || document.body.insertAdjacentHTML("afterbegin", {json.dumps(layer)});
+  document.readyState === "loading" ? document.addEventListener("DOMContentLoaded", add) : add();
+}})();
+</script>"""
 
 
 _CLAY = gr.themes.Color(
@@ -112,11 +170,12 @@ CSS = """
 
 /* ---------- page ---------- */
 .gradio-container { direction: rtl; max-width: 1180px !important; margin: 0 auto !important; }
-body, .gradio-container {
+body {
   background:
     radial-gradient(circle at 92% -10%, color-mix(in srgb, var(--sand) 90%, transparent) 0 340px, transparent 341px),
     var(--paper) !important;
 }
+.gradio-container, gradio-app { background: transparent !important; }
 footer { display: none !important; }
 * { scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--muted) 45%, transparent) transparent; }
 .prose { text-align: right; }

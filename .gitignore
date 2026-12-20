@@ -31,6 +31,3 @@ runs/
 # Colab upload bundle (rebuild from src/)
 src.zip
 
-# Writer portraits (rights unclear, see app/assets/portraits/README.md)
-app/assets/portraits/*
-!app/assets/portraits/README.md

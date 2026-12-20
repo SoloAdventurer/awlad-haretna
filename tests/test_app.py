@@ -76,3 +76,15 @@ def test_probe_view_without_detector_is_empty(monkeypatch):
     probe_view = ns["probe_view"]
     probe_view.__globals__["DETECTOR"] = None
     assert probe_view("نص عربي") == (None, "")
+
+
+def test_voice_reads_gradio6_message_parts(monkeypatch):
+    monkeypatch.setenv("GRADIO_ANALYTICS_ENABLED", "False")
+    monkeypatch.setattr(sys, "argv", ["app", "--offline"])
+    runpy.run_path(str(APP), run_name="not_main")
+    import game_tab
+
+    parts = [{"type": "text", "text": "أهلًا بك."}]       # how the browser sends history back in Gradio 6
+    assert game_tab.message_text(parts) == "أهلًا بك."
+    assert game_tab.message_text("نص") == "نص"
+    assert game_tab.message_text(None) == ""

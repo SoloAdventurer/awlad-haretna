@@ -13,6 +13,7 @@ from html import escape
 import gradio as gr
 from ui import AUTHOR_COLORS, ar, meters, monogram, portrait_file, portrait_url
 
+from awlad_haretna import tts
 from awlad_haretna.game import (
     GREETING,
     MAX_QUESTIONS,
@@ -44,6 +45,8 @@ GAME_CSS = """
                  transform: scale(1.12); transition: filter 1s ease; }
 .portrait .q { position: absolute; inset: 0; display: grid; place-items: center; font-family: var(--naskh);
                font-size: 96px; color: rgba(255,255,255,.9); text-shadow: 0 4px 18px rgba(0,0,0,.35); }
+.portrait.initial { display: grid; place-items: center; }
+.portrait.initial span { font-family: var(--naskh); font-size: 110px; color: #3e3328; margin-top: -30px; }
 .portrait .name { position: absolute; bottom: 0; inset-inline: 0; padding: 10px 6px; color: #fff; font-family: var(--naskh);
                   font-size: 24px; background: linear-gradient(transparent, rgba(0,0,0,.7)); }
 .dots { display: flex; justify-content: center; gap: 6px; margin: 16px 0 6px; }
@@ -70,12 +73,25 @@ GAME_CSS = """
 .timeline .seg { height: 10px; border-radius: 99px; }
 .legend span { display: inline-flex; align-items: center; gap: 5px; margin-left: 12px; font-size: 12px; color: var(--muted); }
 .legend i { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
+.voice-row { align-items: center !important; gap: 10px !important; }
+.voice-row .voice { min-width: 0 !important; }
 .guess-panel { margin-top: 14px; border-radius: 18px !important; overflow: hidden; }
 @keyframes rise { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
 """
 
 
 SILHOUETTE_URL = "data:image/svg+xml;base64," + base64.b64encode(SILHOUETTE.encode()).decode()
+
+
+def message_text(content) -> str:
+    """Chatbot history comes back from the browser as a list of parts ({"type": "text", "text": ...}) in Gradio 6."""
+    if isinstance(content, str):
+        return content
+    if isinstance(content, dict):
+        return content.get("text") or ""
+    if isinstance(content, list):
+        return " ".join(message_text(c) for c in content).strip()
+    return ""
 
 
 def all_portraits(authors) -> bool:
@@ -86,8 +102,12 @@ def portrait_html(author: str | None, blur: float, name: str | None = None, prog
     """Revealed (`name` given): the sharp portrait. Hidden: a server-blurred portrait if `progressive`, else a
     silhouette blurred in CSS. A sharp image blurred only in CSS could be un-blurred in devtools."""
     overlay = f'<div class="name">{escape(name)}</div>' if name else '<div class="q">؟</div>'
+    if name and not portrait_url(author):  # revealed, but no photo: the writer's initial, as in the slides
+        color = AUTHOR_COLORS.get(author, "#8a7b69")
+        return (f'<div class="frame"><div class="portrait initial" style="background:{color}">'
+                f'<span>{escape(name[:1])}</span><div class="name">{escape(name)}</div></div></div>')
     if name:
-        url, css = portrait_url(author) or SILHOUETTE_URL, "none"
+        url, css = portrait_url(author), "none"
     elif progressive and author:
         url, css = portrait_url(author, blur), "none"
     else:
@@ -193,6 +213,16 @@ def build_game_tab(personas: dict, detector, offline: bool) -> None:
         return (rnd, score, board_html(rnd, names), gr.update(value=card, visible=True), scoreboard_html(score),
                 gr.update(interactive=False))
 
+    def voice(history: list, on: bool, rnd: Round | None):
+        """The last answer, read aloud in the shared "mysterious writer" voice (None = stay silent)."""
+        if not on or rnd is None or not history or history[-1]["role"] != "assistant":
+            return None
+        text = message_text(history[-1]["content"])
+        if not text or text.startswith("⚠️"):
+            return None
+        path = tts.speak(text)
+        return str(path) if path else None
+
     rnd_state = gr.State(None)
     score_state = gr.State({"total": 0, "rounds": 0, "correct": 0, "last": None})
 
@@ -214,15 +244,21 @@ def build_game_tab(personas: dict, detector, offline: bool) -> None:
                              submit_btn="إرسال", elem_classes="composer")
             with gr.Row(elem_classes="suggestions"):
                 chips = [gr.Button(s, size="sm") for s in SUGGESTIONS]
+            with gr.Row(elem_classes="voice-row", visible=tts.enabled()):
+                voice_on = gr.Checkbox(value=True, label="🔊 صوت الكاتب", scale=1, min_width=140)
+                audio = gr.Audio(autoplay=True, interactive=False, show_label=False, scale=4, elem_classes="voice")
             with gr.Group(elem_classes="guess-panel"):
                 pick = gr.Radio([(n, pid) for pid, n in names.items()], label="من تظنه؟", elem_classes="cards-radio")
                 guess_btn = gr.Button("خمّن", variant="primary")
 
     start.click(new_round, [difficulty, score_state],
-                [rnd_state, score_state, chat, board, reveal, pick, guess_btn])
-    box.submit(ask, [box, chat, rnd_state], [chat, rnd_state, board, box])
+                [rnd_state, score_state, chat, board, reveal, pick, guess_btn]).then(
+        voice, [chat, voice_on, rnd_state], audio)
+    box.submit(ask, [box, chat, rnd_state], [chat, rnd_state, board, box]).then(
+        voice, [chat, voice_on, rnd_state], audio)
     for chip in chips:
-        chip.click(lambda s: s, chip, box).then(ask, [box, chat, rnd_state], [chat, rnd_state, board, box])
+        chip.click(lambda s: s, chip, box).then(ask, [box, chat, rnd_state], [chat, rnd_state, board, box]).then(
+            voice, [chat, voice_on, rnd_state], audio)
     guess_btn.click(guess, [pick, rnd_state, score_state],
                     [rnd_state, score_state, board, reveal, score_md, guess_btn]).then(
         None, js="() => setTimeout(() => document.querySelector('.reveal')?.scrollIntoView("
