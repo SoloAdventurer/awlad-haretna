@@ -38,6 +38,27 @@ def test_game_tab_html_pieces(monkeypatch):
     assert "<script" not in game_tab.board_html(None, names, "<script>x</script>")  # notes are escaped
 
 
+def test_hidden_portrait_never_sends_the_sharp_photo(monkeypatch, tmp_path):
+    monkeypatch.setenv("GRADIO_ANALYTICS_ENABLED", "False")
+    monkeypatch.setattr(sys, "argv", ["app", "--offline"])
+    runpy.run_path(str(APP), run_name="not_main")
+    import game_tab
+    import ui
+    from PIL import Image
+
+    Image.new("RGB", (60, 80), "#c98b6b").save(tmp_path / "hakim.png")
+    monkeypatch.setattr(ui, "PORTRAITS", tmp_path)
+    ui.portrait_url.cache_clear()
+    sharp = ui.portrait_url("hakim")
+    assert sharp.startswith("data:image/png")
+    assert sharp not in game_tab.portrait_html("hakim", 12)                     # silhouette while hidden
+    assert sharp not in game_tab.portrait_html("hakim", 12, progressive=True)   # blurred copy, not the original
+    assert "image/jpeg" in game_tab.portrait_html("hakim", 12, progressive=True)
+    assert sharp in game_tab.portrait_html("hakim", 0, "توفيق الحكيم")          # the reveal shows it
+    assert not game_tab.all_portraits({"hakim": "", "mahfouz": ""})            # one photo missing → no blur-reveal
+    ui.portrait_url.cache_clear()
+
+
 def test_style_detector_hooks_are_optional(monkeypatch):
     monkeypatch.setenv("GRADIO_ANALYTICS_ENABLED", "False")
     monkeypatch.setattr(sys, "argv", ["app", "--offline"])

@@ -1,11 +1,16 @@
 """Look & feel shared by both tabs: Gradio theme, fonts, CSS, and small HTML building blocks.
 
-Design: an old Cairo literary salon — warm paper and ink, Amiri (naskh) for the writers' words,
-IBM Plex Sans Arabic for the interface, brass and teal accents. Fully RTL, with a dark mode.
+Design: an old Cairo literary salon in the presentation's soft palette — cream paper, warm ink, clay, sage,
+butter and rose accents; Amiri (naskh) for the writers' words, IBM Plex Sans Arabic for the interface.
+Fully RTL, with a dark mode.
 """
 from __future__ import annotations
 
+import base64
+import io
+from functools import lru_cache
 from html import escape
+from pathlib import Path
 
 import gradio as gr
 
@@ -13,70 +18,103 @@ from awlad_haretna.persona import AR_NUM
 
 # one colour per author, used in meters and the detective timeline
 AUTHOR_COLORS = {
-    "hakim": "#b07d2b", "mahfouz": "#1f6f66", "taha_hussein": "#a3483a", "manfaluti": "#7b4b94",
-    "gibran": "#3a6ea5", "aqqad": "#4d5a66", "rafii": "#6b8e23", "mazini": "#d0782f", "haykal": "#b5507a",
-    "ahmad_amin": "#5b4636",
+    "hakim": "#d9b25f", "mahfouz": "#c47f5e", "taha_hussein": "#8fa77c", "manfaluti": "#a58bb0",
+    "gibran": "#d29a93", "aqqad": "#8ea7b8", "rafii": "#7d9a9a", "mazini": "#e3a46f", "haykal": "#c4799a",
+    "ahmad_amin": "#8a735a",
 }
 
-_TEAL = gr.themes.Color(
-    c50="#eef6f5", c100="#d5e9e6", c200="#acd3cd", c300="#7fb8b0", c400="#4f9a90", c500="#2f7d73",
-    c600="#1f6f66", c700="#1b5a53", c800="#174843", c900="#123a36", c950="#0b2523", name="teal_ink",
+# optional writer portraits, git-ignored: app/assets/portraits/<author_id>.jpg|.jpeg|.png|.webp
+PORTRAITS = Path(__file__).parent / "assets" / "portraits"
+_MIME = {"jpg": "jpeg", "jpeg": "jpeg", "png": "png", "webp": "webp"}
+
+
+def portrait_file(pid: str | None) -> Path | None:
+    for ext in _MIME:
+        if pid and (f := PORTRAITS / f"{pid}.{ext}").exists():
+            return f
+    return None
+
+
+@lru_cache(maxsize=64)
+def portrait_url(pid: str, blur: float = 0.0, size: tuple[int, int] = (240, 288)) -> str | None:
+    """The portrait as a data URL, cropped to `size`; blurred here on the server so the sharp image never
+    reaches the browser before the reveal."""
+    f = portrait_file(pid)
+    if f is None:
+        return None
+    if not blur:
+        return f"data:image/{_MIME[f.suffix[1:].lower()]};base64," + base64.b64encode(f.read_bytes()).decode()
+    from PIL import Image, ImageFilter, ImageOps
+
+    im = ImageOps.fit(Image.open(f).convert("RGB"), size, centering=(0.5, 0.3))
+    im = ImageOps.grayscale(im).filter(ImageFilter.GaussianBlur(blur)).convert("RGB")
+    buf = io.BytesIO()
+    im.save(buf, "JPEG", quality=80)
+    return "data:image/jpeg;base64," + base64.b64encode(buf.getvalue()).decode()
+
+
+_CLAY = gr.themes.Color(
+    c50="#fbf3ee", c100="#f3e1d6", c200="#e7c3ae", c300="#d9a184", c400="#c98b6b", c500="#b27454",
+    c600="#9a5f45", c700="#804d38", c800="#663d2d", c900="#4d2e22", c950="#331f17", name="clay",
 )
 
 THEME = gr.themes.Base(
-    primary_hue=_TEAL,
+    primary_hue=_CLAY,
     neutral_hue="stone",
     radius_size="lg",
     font=[gr.themes.GoogleFont("IBM Plex Sans Arabic"), "system-ui", "sans-serif"],
 ).set(
-    body_background_fill="#f4ede1",
-    body_background_fill_dark="#14110e",
-    body_text_color="#2a211a",
+    body_background_fill="#f6efe2",
+    body_background_fill_dark="#1c1814",
+    body_text_color="#3e3328",
     body_text_color_dark="#f1e8da",
-    block_background_fill="#fbf7f0",
-    block_background_fill_dark="#1e1915",
-    block_border_color="#e4d8c5",
-    block_border_color_dark="#3a3129",
-    block_label_text_color="#7a6a58",
-    block_label_text_color_dark="#a8977f",
-    input_background_fill="#fffdf9",
-    input_background_fill_dark="#262019",
-    button_primary_background_fill="#1f6f66",
-    button_primary_background_fill_hover="#174843",
-    button_primary_background_fill_dark="#2f7d73",
-    button_primary_background_fill_hover_dark="#4f9a90",
+    block_background_fill="#fbf7ef",
+    block_background_fill_dark="#25201b",
+    block_border_color="#e2d4bc",
+    block_border_color_dark="#3d342b",
+    block_label_text_color="#8a7b69",
+    block_label_text_color_dark="#b0a08b",
+    input_background_fill="#fffdf8",
+    input_background_fill_dark="#2b251f",
+    button_primary_background_fill="#9a5f45",
+    button_primary_background_fill_hover="#804d38",
+    button_primary_background_fill_dark="#c98b6b",
+    button_primary_background_fill_hover_dark="#d9a184",
     button_primary_text_color="#ffffff",
-    button_secondary_background_fill="#efe5d4",
-    button_secondary_background_fill_dark="#2c251e",
-    button_secondary_text_color="#2a211a",
+    button_primary_text_color_dark="#1c1814",
+    button_secondary_background_fill="#ecdfca",
+    button_secondary_background_fill_dark="#332b24",
+    button_secondary_text_color="#3e3328",
     button_secondary_text_color_dark="#f1e8da",
 )
 
 HEAD = """
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&display=swap" rel="stylesheet">
-<meta name="theme-color" content="#1f6f66">
+<link href="https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&family=Playfair+Display:wght@600&display=swap" rel="stylesheet">
+<meta name="theme-color" content="#f6efe2">
 """
 
 CSS = """
 :root {
-  --paper: #f4ede1; --surface: #fbf7f0; --ink: #2a211a; --muted: #7a6a58; --line: #e4d8c5;
-  --accent: #1f6f66; --accent-soft: #d5e9e6; --brass: #b07d2b; --good: #2e7d4f; --bad: #a3483a;
-  --bubble-user: #1f6f66; --bubble-user-ink: #ffffff; --shadow: 0 1px 2px rgba(42,33,26,.06), 0 8px 24px rgba(42,33,26,.07);
+  --paper: #f6efe2; --surface: #fbf7ef; --ink: #3e3328; --muted: #8a7b69; --line: #e2d4bc;
+  --accent: #9a5f45; --accent-soft: #f3e1d6; --brass: #c98b6b; --sand: #ecdfca;
+  --sage: #9db08c; --butter: #e6c98a; --rose: #d8aea8; --good: #5f7d4f; --bad: #a85a52;
+  --bubble-user: #9a5f45; --bubble-user-ink: #ffffff; --shadow: 0 1px 2px rgba(62,51,40,.05), 0 8px 24px rgba(62,51,40,.07);
   --naskh: "Amiri", "Noto Naskh Arabic", serif;
 }
 .dark {
-  --paper: #14110e; --surface: #1e1915; --ink: #f1e8da; --muted: #a8977f; --line: #3a3129;
-  --accent: #5fb3a6; --accent-soft: #1b3a36; --brass: #d9a54c; --good: #5cb97f; --bad: #e07a68;
-  --bubble-user: #2f7d73; --shadow: 0 1px 2px rgba(0,0,0,.3), 0 8px 24px rgba(0,0,0,.35);
+  --paper: #1c1814; --surface: #25201b; --ink: #f1e8da; --muted: #b0a08b; --line: #3d342b;
+  --accent: #d9a184; --accent-soft: #3a2a21; --brass: #d9a184; --sand: #332b24;
+  --sage: #a9c294; --butter: #e6c98a; --rose: #e3b3ad; --good: #a9c294; --bad: #e3968c;
+  --bubble-user: #8a5640; --shadow: 0 1px 2px rgba(0,0,0,.3), 0 8px 24px rgba(0,0,0,.35);
 }
 
 /* ---------- page ---------- */
 .gradio-container { direction: rtl; max-width: 1180px !important; margin: 0 auto !important; }
 body, .gradio-container {
   background:
-    radial-gradient(circle at 1px 1px, color-mix(in srgb, var(--brass) 14%, transparent) 1px, transparent 0) 0 0 / 22px 22px,
+    radial-gradient(circle at 92% -10%, color-mix(in srgb, var(--sand) 90%, transparent) 0 340px, transparent 341px),
     var(--paper) !important;
 }
 footer { display: none !important; }
@@ -89,7 +127,9 @@ footer { display: none !important; }
 .hero .ornament { color: var(--brass); letter-spacing: .6em; font-size: 14px; opacity: .8; }
 .hero h1 { font-family: var(--naskh); font-weight: 700; font-size: 52px; line-height: 1.25; margin: 6px 0 0;
            color: var(--ink); }
-.hero .latin { font-size: 13px; letter-spacing: .3em; text-transform: uppercase; color: var(--muted); margin-top: 2px; }
+.hero h1 { color: var(--accent); }
+.hero .latin { font-family: "Playfair Display", serif; font-size: 15px; letter-spacing: .2em; text-transform: uppercase;
+               color: var(--muted); margin-top: 2px; }
 .hero p { color: var(--muted); font-size: 16px; margin: 10px auto 0; max-width: 560px; }
 
 /* ---------- tabs ---------- */
@@ -104,13 +144,15 @@ button[role=tab].selected::after { display: none !important; }
         box-shadow: var(--shadow); color: var(--ink); }
 .eyebrow { font-size: 12px; letter-spacing: .08em; color: var(--muted); font-weight: 600; }
 .chip { display: inline-block; padding: 3px 12px; margin: 3px 0 0 6px; border-radius: 999px; font-size: 13px;
-        background: color-mix(in srgb, var(--accent) 12%, transparent); color: var(--accent); }
+        background: color-mix(in srgb, var(--sage) 28%, transparent); color: var(--ink); }
 .note { font-size: 13px; color: var(--muted); margin-top: 10px; }
 
 /* persona card */
 .persona { display: flex; gap: 16px; align-items: center; }
 .monogram { flex: none; width: 64px; height: 64px; border-radius: 50%; display: grid; place-items: center;
-            font-family: var(--naskh); font-size: 30px; color: #fff; box-shadow: var(--shadow); }
+            font-family: var(--naskh); font-size: 30px; color: #3e3328; box-shadow: var(--shadow);
+            background-size: cover; background-position: center 20%; border: 3px solid var(--surface); }
+.monogram.photo { width: 76px; height: 76px; }
 .persona h2 { font-family: var(--naskh); font-size: 30px; margin: 0; line-height: 1.3; color: var(--ink); }
 .persona .meta { color: var(--muted); font-size: 14px; }
 
@@ -186,7 +228,9 @@ def hero_html() -> str:
 
 
 def monogram(pid: str, name: str) -> str:
-    color = AUTHOR_COLORS.get(pid, "#7a6a58")
+    if url := portrait_url(pid):
+        return f'<div class="monogram photo" style="background-image:url({url})" role="img" aria-label="{escape(name)}"></div>'
+    color = AUTHOR_COLORS.get(pid, "#8a7b69")
     return f'<div class="monogram" style="background:{color}">{escape(name[:1])}</div>'
 
 

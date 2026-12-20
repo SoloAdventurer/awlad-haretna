@@ -1,16 +1,17 @@
 """«من أنا؟» tab: chat with a hidden author behind a blurred portrait, then guess who it was.
 
 Portraits are optional: put app/assets/portraits/<author_id>.jpg (or .png/.webp) — only images you have
-the right to use. Without one, a neutral silhouette is shown.
+the right to use. A portrait is shown at the reveal. Once every writer has one, the hidden writer's portrait
+is also shown during the round, blurred on the server; until then a silhouette is shown, so that "has a photo"
+is not itself a clue.
 """
 from __future__ import annotations
 
 import base64
 from html import escape
-from pathlib import Path
 
 import gradio as gr
-from ui import AUTHOR_COLORS, ar, meters, monogram
+from ui import AUTHOR_COLORS, ar, meters, monogram, portrait_file, portrait_url
 
 from awlad_haretna.game import (
     GREETING,
@@ -24,20 +25,19 @@ from awlad_haretna.game import (
 )
 from awlad_haretna.loader import load_index, make_engine
 
-PORTRAITS = Path(__file__).parent / "assets" / "portraits"
 DIFF_CHOICES = [("سهل · السيرة مسموحة", "easy"), ("صعب · الأسلوب وحده", "hard")]
 SUGGESTIONS = ["ما الذي يُضحكك؟", "صف لي شارعًا تحبه", "ما رأيك في المرأة؟", "كيف تبدأ يومك في الكتابة؟"]
 
 SILHOUETTE = """<svg viewBox="0 0 200 240" xmlns="http://www.w3.org/2000/svg" width="100%" height="100%">
-<defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#e9dcc4"/>
-<stop offset="1" stop-color="#cdb994"/></linearGradient></defs>
-<rect width="200" height="240" fill="url(#g)"/><circle cx="100" cy="92" r="44" fill="#6b5b45"/>
-<path d="M24 240c4-60 36-90 76-90s72 30 76 90z" fill="#6b5b45"/></svg>"""
+<defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f3e8d6"/>
+<stop offset="1" stop-color="#e2d0b4"/></linearGradient></defs>
+<rect width="200" height="240" fill="url(#g)"/><circle cx="100" cy="92" r="44" fill="#a08a72"/>
+<path d="M24 240c4-60 36-90 76-90s72 30 76 90z" fill="#a08a72"/></svg>"""
 
 GAME_CSS = """
 .board { text-align: center; }
 .frame { width: 200px; height: 240px; margin: 4px auto 0; border-radius: 18px; padding: 6px;
-         background: linear-gradient(135deg, var(--brass), color-mix(in srgb, var(--brass) 55%, #fff));
+         background: linear-gradient(135deg, var(--brass), var(--butter));
          box-shadow: var(--shadow); }
 .portrait { width: 100%; height: 100%; border-radius: 13px; overflow: hidden; position: relative; }
 .portrait .img { width: 100%; height: 100%; background-size: cover; background-position: center;
@@ -75,28 +75,32 @@ GAME_CSS = """
 """
 
 
-def _portrait_url(author: str | None) -> str:
-    if author:
-        for ext, mime in (("jpg", "jpeg"), ("jpeg", "jpeg"), ("png", "png"), ("webp", "webp")):
-            f = PORTRAITS / f"{author}.{ext}"
-            if f.exists():
-                return f"data:image/{mime};base64," + base64.b64encode(f.read_bytes()).decode()
-    return "data:image/svg+xml;base64," + base64.b64encode(SILHOUETTE.encode()).decode()
+SILHOUETTE_URL = "data:image/svg+xml;base64," + base64.b64encode(SILHOUETTE.encode()).decode()
 
 
-def portrait_html(author: str | None, blur: float, name: str | None = None) -> str:
-    # the real portrait is only sent to the browser once revealed: a blurred <img> can be un-blurred in devtools
-    url = _portrait_url(author if name else None)
+def all_portraits(authors) -> bool:
+    return all(portrait_file(a) for a in authors)
+
+
+def portrait_html(author: str | None, blur: float, name: str | None = None, progressive: bool = False) -> str:
+    """Revealed (`name` given): the sharp portrait. Hidden: a server-blurred portrait if `progressive`, else a
+    silhouette blurred in CSS. A sharp image blurred only in CSS could be un-blurred in devtools."""
     overlay = f'<div class="name">{escape(name)}</div>' if name else '<div class="q">؟</div>'
+    if name:
+        url, css = portrait_url(author) or SILHOUETTE_URL, "none"
+    elif progressive and author:
+        url, css = portrait_url(author, blur), "none"
+    else:
+        url, css = SILHOUETTE_URL, f"blur({blur}px) grayscale(50%)"
     return (f'<div class="frame"><div class="portrait"><div class="img" style="background-image:url({url});'
-            f'filter: blur({blur}px) grayscale({0 if name else 50}%)"></div>{overlay}</div></div>')
+            f'filter: {css}"></div>{overlay}</div></div>')
 
 
 def board_html(rnd: Round | None, names: dict[str, str], note: str = "") -> str:
     asked = rnd.asked if rnd else 0
     revealed = rnd is not None and rnd.over
-    portrait = portrait_html(rnd.author if revealed else None, 0 if revealed else blur_px(asked),
-                             names[rnd.author] if revealed else None)
+    portrait = portrait_html(rnd.author if rnd else None, 0 if revealed else blur_px(asked),
+                             names[rnd.author] if revealed else None, progressive=all_portraits(names))
     dots = "".join(f'<i class="{"used" if i < asked else ""}"></i>' for i in range(MAX_QUESTIONS))
     if rnd is None:
         stake, status = "", "اختر المستوى ثم ابدأ جولة جديدة."
