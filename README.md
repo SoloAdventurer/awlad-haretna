@@ -2,9 +2,9 @@
 
 ## 🎬 Demo
 
-[![Watch the Awlad Haretna demo](docs/demo_thumbnail.jpg)](https://github.com/SoloAdventurer/awlad-haretna/releases/download/demo/awlad_haretna_demo_video.mp4)
+https://github.com/user-attachments/assets/53420786-881b-4a7c-93e1-47899c80c0fa
 
-*Click the image to watch the full demo video.*
+*Full-quality 1080p version: [download from the demo release](https://github.com/SoloAdventurer/awlad-haretna/releases/download/demo/awlad_haretna_demo_video.mp4).*
 
 > **Course project framing:** the graded NLP task is **author attribution** of Arabic literary passages (held-out-books evaluation); the chatbot is the application. See [`docs/PROBLEM_DEFINITION.md`](docs/PROBLEM_DEFINITION.md), [`docs/DATASET.md`](docs/DATASET.md) and the requirement matrix [`docs/REQUIREMENTS.md`](docs/REQUIREMENTS.md).
 >
